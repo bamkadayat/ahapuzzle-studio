@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ContentInput } from "@/server/content/input";
-import { createContent, updateContent } from "@/server/content/service";
+import { createContent, deleteContent, updateContent } from "@/server/content/service";
 import { createTestDb } from "./test-db";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
@@ -133,5 +133,35 @@ describe("saving", () => {
 
   it("reports content that doesn't exist", async () => {
     expect(await updateContent(t.prisma, { id: "nope", version: new Date(), content: input() })).toBe("missing");
+  });
+});
+
+describe("deleting", () => {
+  it.each(["IDEA", "DRAFT", "READY_FOR_REVIEW", "APPROVED"] as const)("removes %s content but keeps its activity", async (status) => {
+    const id = await createContent(t.prisma, input(), "DRAFT");
+    await t.prisma.content.update({ where: { id }, data: { status } });
+    expect(await deleteContent(t.prisma, id)).toBeNull();
+    expect(await t.prisma.content.count()).toBe(0);
+    expect(await t.prisma.contentOption.count()).toBe(0);
+    const log = await t.prisma.activityLog.findMany({ orderBy: { createdAt: "asc" } });
+    expect(log).toMatchObject([
+      { action: "Created", contentId: null, contentTitle: "Which planet?" },
+      { action: "Deleted", contentId: null, contentTitle: "Which planet?" },
+    ]);
+  });
+
+  it.each(["SCHEDULED", "PUBLISHED"] as const)("never removes %s content, and records nothing", async (status) => {
+    const id = await createContent(t.prisma, input(), "DRAFT");
+    await t.prisma.content.update({ where: { id }, data: { status } });
+    expect(await deleteContent(t.prisma, id)).toBe("locked");
+    expect((await load(id)).options).toHaveLength(2);
+    expect(await actions()).toEqual(["Created"]);
+  });
+
+  it("deletes only once when asked twice at the same time", async () => {
+    const id = await createContent(t.prisma, input(), "DRAFT");
+    const results = await Promise.all([deleteContent(t.prisma, id), deleteContent(t.prisma, id)]);
+    expect(results.filter((r) => r === null)).toHaveLength(1);
+    expect(await actions()).toEqual(["Created", "Deleted"]);
   });
 });

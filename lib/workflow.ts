@@ -25,3 +25,6 @@ export function editRule(status: Status): "free" | "returns-to-draft" | "locked"
   if (status === "SCHEDULED" || status === "PUBLISHED") return "locked";
   return status === "APPROVED" ? "returns-to-draft" : "free";
 }
+
+/** Scheduled and published content stays, so a live post never loses its record. */
+export const DELETABLE: readonly Status[] = ["IDEA", "DRAFT", "READY_FOR_REVIEW", "APPROVED"];
