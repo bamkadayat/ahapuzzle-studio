@@ -34,7 +34,6 @@ export function FacebookNotice() {
 export const linkClass = "font-semibold text-olive underline underline-offset-2 hover:text-forest";
 
 export function ContactEmail() {
-  if (!CONTACT_EMAIL) return <strong>(contact address to be added)</strong>;
   return (
     <a href={`mailto:${CONTACT_EMAIL}`} className={`${linkClass} wrap-anywhere`}>
       {CONTACT_EMAIL}
