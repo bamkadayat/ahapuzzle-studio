@@ -1,5 +1,5 @@
 import type { Status } from "@/lib/domain";
-import { editRule } from "@/lib/workflow";
+import { DELETABLE, editRule } from "@/lib/workflow";
 import { Prisma, type PrismaClient } from "@/server/generated/prisma/client";
 import type { ContentInput } from "./input";
 
@@ -56,6 +56,22 @@ export async function updateContent(
     return null;
   } catch (error) {
     if (isNoMatch(error)) return "changed";
+    throw error;
+  }
+}
+
+/** The activity record stays, with its own copy of the title. */
+export async function deleteContent(db: PrismaClient, id: string): Promise<Refusal | null> {
+  const current = await db.content.findUnique({ where: { id }, select: { title: true } });
+  if (!current) return "missing";
+  try {
+    await db.$transaction([
+      db.content.delete({ where: { id, status: { in: [...DELETABLE] } }, select: { id: true } }),
+      db.activityLog.create({ data: { action: "Deleted", contentTitle: current.title } }),
+    ]);
+    return null;
+  } catch (error) {
+    if (isNoMatch(error)) return "locked";
     throw error;
   }
 }

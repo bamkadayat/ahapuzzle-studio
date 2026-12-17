@@ -4,15 +4,15 @@ import { revalidatePath } from "next/cache";
 import type { z } from "zod";
 import { getAdmin } from "@/server/auth/session";
 import { db } from "@/server/data/db";
-import { CreateRequest, UpdateRequest } from "./input";
-import { createContent, updateContent, type Refusal } from "./service";
+import { CreateRequest, DeleteRequest, UpdateRequest } from "./input";
+import { createContent, deleteContent, updateContent, type Refusal } from "./service";
 
 /** `fields` maps a field name to its problem. */
 export type SaveResult = { ok: true; id: string } | { ok: false; error: string; fields?: Record<string, string> };
 
 const REFUSED: Record<Refusal, string> = {
   missing: "This content no longer exists. It may have been deleted.",
-  locked: "Scheduled and published posts can't be changed.",
+  locked: "Scheduled and published posts can't be changed or deleted.",
   changed: "This content was changed somewhere else after you opened it. Copy your text, reload the page, then try again.",
 };
 // An error instead of a redirect, so nothing typed in the form is lost.
@@ -42,6 +42,16 @@ export async function updateContentAction(request: unknown): Promise<SaveResult>
   });
 }
 
+export async function deleteContentAction(request: unknown): Promise<SaveResult> {
+  if (!(await getAdmin())) return SIGNED_OUT;
+  const parsed = DeleteRequest.safeParse(request);
+  if (!parsed.success) return { ok: false, error: REFUSED.missing };
+  return save(async () => {
+    const refusal = await deleteContent(db(), parsed.data.id);
+    return refusal ? { ok: false, error: REFUSED[refusal] } : { ok: true, id: parsed.data.id };
+  });
+}
+
 async function save(change: () => Promise<SaveResult>): Promise<SaveResult> {
   try {
     const result = await change();
@@ -51,6 +61,6 @@ async function save(change: () => Promise<SaveResult>): Promise<SaveResult> {
   } catch (error) {
     // Only the type, because the message can contain what was typed.
     console.error("Saving content failed:", error instanceof Error ? error.name : "unknown error");
-    return { ok: false, error: "We couldn't save this right now. Your text is still here, so try again in a minute." };
+    return { ok: false, error: "We couldn't save this right now. Nothing was changed, so try again in a minute." };
   }
 }
