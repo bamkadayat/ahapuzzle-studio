@@ -60,6 +60,14 @@ export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
   HARD: "Hard",
 };
 
+export const FORMATS = ["POST", "REEL"] as const;
+export type Format = (typeof FORMATS)[number];
+export const FORMAT_LABEL: Record<Format, string> = { POST: "Post", REEL: "Reel" };
+
+export const LANGUAGES = ["EN", "NO"] as const;
+export type Language = (typeof LANGUAGES)[number];
+export const LANGUAGE_LABEL: Record<Language, string> = { EN: "English", NO: "Norwegian" };
+
 /** `null` means the metric is unavailable. Zero means a real zero. */
 export type Metrics = {
   reach: number | null;
