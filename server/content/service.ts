@@ -1,7 +1,8 @@
 import type { Status } from "@/lib/domain";
-import { DELETABLE, editRule } from "@/lib/workflow";
+import { canStep, DELETABLE, editRule, missingForReview, type ApprovalStep } from "@/lib/workflow";
 import { Prisma, type PrismaClient } from "@/server/generated/prisma/client";
 import type { ContentInput } from "./input";
+import { getContent } from "./queries";
 
 /**
  * Database changes to content. Each one is a single Prisma call, which runs in
@@ -84,6 +85,47 @@ export async function deleteContent(db: PrismaClient, id: string): Promise<Refus
     return null;
   } catch (error) {
     if (isNoMatch(error)) return "locked";
+    throw error;
+  }
+}
+
+const STEP_NAME: Record<ApprovalStep, string> = {
+  DRAFT: "Returned to draft",
+  READY_FOR_REVIEW: "Sent for review",
+  APPROVED: "Approved",
+};
+
+/**
+ * Moves content one approval step. `version` is the `updatedAt` the admin was
+ * looking at, so text that changed since then can't be approved by accident.
+ * Returns what is missing when the content isn't finished.
+ */
+export async function takeStep(
+  db: PrismaClient,
+  { id, version, to }: { id: string; version: Date; to: ApprovalStep },
+): Promise<Refusal | "not-allowed" | { missing: string[] } | null> {
+  const current = await getContent(db, id);
+  if (!current) return "missing";
+  if (current.updatedAt.getTime() !== version.getTime()) return "changed";
+  if (!canStep(current.status, to)) return "not-allowed";
+  const missing = to === "DRAFT" ? [] : missingForReview(current);
+  if (missing.length) return { missing };
+  try {
+    await db.content.update({
+      // Checked again here, so a change made in between can't slip through.
+      where: { id, status: current.status, updatedAt: version },
+      data: {
+        status: to,
+        approvedAt: to === "APPROVED" ? new Date() : null,
+        activity: {
+          create: { action: current.status === "IDEA" ? "Draft started" : STEP_NAME[to], contentTitle: current.title },
+        },
+      },
+      select: { id: true },
+    });
+    return null;
+  } catch (error) {
+    if (isNoMatch(error)) return "changed";
     throw error;
   }
 }

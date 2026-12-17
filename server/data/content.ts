@@ -70,3 +70,11 @@ export async function listImageChoices() {
 export async function getImage(id: string) {
   return media.getImage(await admin(), id);
 }
+
+export async function listContentActivity(id: string) {
+  return queries.listContentActivity(await admin(), id);
+}
+
+export async function listActivityPage(page: number) {
+  return queries.listActivityPage(await admin(), page);
+}

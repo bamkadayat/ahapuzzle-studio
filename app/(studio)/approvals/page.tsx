@@ -11,10 +11,15 @@ import { getTimeZone, listForReview } from "@/server/data/content";
 export const metadata: Metadata = { title: "Approvals" };
 
 export default async function ApprovalsPage() {
-  const [items, timeZone] = await Promise.all([listForReview(), getTimeZone()]);
+  const [{ items, total }, timeZone] = await Promise.all([listForReview(), getTimeZone()]);
   return (
     <>
       <PageHeader title="Approvals" description="Approving never schedules or publishes a post." />
+      {total > items.length && (
+        <p className="mb-4 text-sm font-medium">
+          Showing the {items.length} that have waited longest, of {total}.
+        </p>
+      )}
       {items.length ? (
         <ul className="grid gap-5">
           {items.map((c) => (
@@ -33,15 +38,21 @@ export default async function ApprovalsPage() {
                 <dl className="mt-3 grid gap-3 text-sm lg:grid-cols-2">
                   <div>
                     <dt className="font-semibold">Question</dt>
-                    <dd>{c.question}</dd>
+                    <dd>{c.question || "In the image"}</dd>
+                    {c.options.map((o, i) => (
+                      <dd key={i} className={`mt-1 ${o.isCorrect ? "font-semibold" : ""}`}>
+                        {String.fromCharCode(65 + i)}. {o.text}
+                        {o.isCorrect && " (correct)"}
+                      </dd>
+                    ))}
                   </div>
                   <div>
                     <dt className="font-semibold">Answer</dt>
-                    <dd>{c.answer}</dd>
+                    <dd>{c.answer || "Not written yet"}</dd>
                   </div>
                   <div className="lg:col-span-2">
                     <dt className="font-semibold">Caption</dt>
-                    <dd className="whitespace-pre-line">{c.caption}</dd>
+                    <dd className="whitespace-pre-line">{c.caption || "Not written yet"}</dd>
                     <dd className="mt-1 font-semibold text-olive">{c.hashtags}</dd>
                   </div>
                 </dl>

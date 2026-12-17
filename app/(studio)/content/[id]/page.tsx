@@ -2,19 +2,20 @@ import { Copy, Pencil } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ActivityList } from "@/components/content/activity-list";
 import { StatusActions } from "@/components/content/status-actions";
 import { LargeImage } from "@/components/content/thumbnail";
 import { WorkflowSteps } from "@/components/content/workflow-steps";
 import { CategoryBadge, StatusBadge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { DeleteButton } from "@/components/ui/delete-button";
+import { ConfirmButton } from "@/components/ui/confirm-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatDateTime } from "@/lib/dates";
 import { DIFFICULTY_LABEL, PUZZLE_TYPE_LABEL } from "@/lib/domain";
 import { DELETABLE, editRule } from "@/lib/workflow";
 import { deleteContentAction } from "@/server/content/actions";
-import { getContent, getTimeZone } from "@/server/data/content";
+import { getContent, getTimeZone, listContentActivity } from "@/server/data/content";
 
 export async function generateMetadata({ params }: PageProps<"/content/[id]">): Promise<Metadata> {
   const content = await getContent((await params).id);
@@ -22,7 +23,8 @@ export async function generateMetadata({ params }: PageProps<"/content/[id]">): 
 }
 
 export default async function ContentDetailPage({ params }: PageProps<"/content/[id]">) {
-  const [content, timeZone] = await Promise.all([getContent((await params).id), getTimeZone()]);
+  const { id } = await params;
+  const [content, timeZone, activity] = await Promise.all([getContent(id), getTimeZone(), listContentActivity(id)]);
   if (!content) notFound();
 
   const dates = [
@@ -43,7 +45,18 @@ export default async function ContentDetailPage({ params }: PageProps<"/content/
           <Copy aria-hidden className="size-4" /> Duplicate
         </Link>
         {DELETABLE.includes(content.status) && (
-          <DeleteButton id={content.id} title={content.title} noun="content" action={deleteContentAction} goTo="/content" />
+          <ConfirmButton
+            label="Delete"
+            title={`Delete “${content.title}”?`}
+            confirmLabel="Delete content"
+            busyLabel="Deleting…"
+            variant="secondary"
+            action={deleteContentAction}
+            request={{ id: content.id }}
+            goTo="/content"
+          >
+            This can&apos;t be undone.
+          </ConfirmButton>
         )}
       </PageHeader>
 
@@ -104,6 +117,9 @@ export default async function ContentDetailPage({ params }: PageProps<"/content/
                   ),
               )}
             </dl>
+          </Card>
+          <Card title="History">
+            <ActivityList items={activity} timeZone={timeZone} showTitle={false} />
           </Card>
         </div>
       </div>

@@ -1,9 +1,16 @@
+import { ListTodo } from "lucide-react";
+import { ConfirmButton } from "@/components/ui/confirm-button";
 import { PreviewAction } from "@/components/ui/preview-action";
 import { inputClass, labelClass } from "@/components/ui/field";
 import type { Content, Status } from "@/lib/domain";
-import { canTransition } from "@/lib/workflow";
+import { formatList } from "@/lib/format";
+import { canStep, canTransition, missingForReview, type ApprovalStep } from "@/lib/workflow";
+import { takeStepAction } from "@/server/content/actions";
 
-type Post = Pick<Content, "id" | "title" | "status" | "caption" | "hashtags">;
+type Post = Pick<
+  Content,
+  "id" | "title" | "status" | "updatedAt" | "type" | "question" | "options" | "answer" | "caption" | "hashtags" | "image"
+>;
 
 function DateTimeField({ id, timeZone }: { id: string; timeZone: string }) {
   return (
@@ -30,23 +37,42 @@ function FinalPost({ content }: { content: Post }) {
 export function StatusActions({ content, timeZone }: { content: Post; timeZone: string }) {
   const can = (to: Status) => canTransition(content.status, to);
   const scheduled = content.status === "SCHEDULED";
+  const missing = missingForReview(content);
+  const step = (to: ApprovalStep) => ({
+    action: takeStepAction,
+    request: { id: content.id, version: content.updatedAt, to },
+  });
   return (
     <>
-      {content.status === "IDEA" && can("DRAFT") && (
-        <PreviewAction label="Start draft" title="Turn this idea into a draft?">
-          You can then add the answer, caption and image.
-        </PreviewAction>
+      {content.status === "IDEA" && (
+        <ConfirmButton label="Start draft" title="Turn this idea into a draft?" {...step("DRAFT")}>
+          You can then finish it and send it for review.
+        </ConfirmButton>
       )}
-      {can("READY_FOR_REVIEW") && (
-        <PreviewAction label="Send for review" title="Send for review?">
+      {(canStep(content.status, "READY_FOR_REVIEW") || canStep(content.status, "APPROVED")) && missing.length > 0 && (
+        <p className="flex w-full gap-2 rounded-xl bg-clay/25 p-3 text-sm font-medium">
+          <ListTodo aria-hidden className="size-5 shrink-0" />
+          <span>
+            Before {content.status === "DRAFT" ? "review" : "approval"}, add {formatList(missing)}.
+          </span>
+        </p>
+      )}
+      {canStep(content.status, "READY_FOR_REVIEW") && missing.length === 0 && (
+        <ConfirmButton label="Send for review" title="Send for review?" {...step("READY_FOR_REVIEW")}>
           It will appear in the approval queue.
-        </PreviewAction>
+        </ConfirmButton>
       )}
-      {content.status === "READY_FOR_REVIEW" && can("APPROVED") && (
-        <PreviewAction label="Approve" title={`Approve “${content.title}”?`}>
+      {canStep(content.status, "APPROVED") && missing.length === 0 && (
+        <ConfirmButton
+          label="Approve"
+          accessibleLabel={`Approve ${content.title}`}
+          title={`Approve “${content.title}”?`}
+          busyLabel="Approving…"
+          {...step("APPROVED")}
+        >
           Approving does not schedule or publish it. Check the final text:
           <FinalPost content={content} />
-        </PreviewAction>
+        </ConfirmButton>
       )}
       {(can("SCHEDULED") || scheduled) && (
         <PreviewAction
@@ -80,10 +106,16 @@ export function StatusActions({ content, timeZone }: { content: Post; timeZone: 
           It goes back to Approved. If you already scheduled it in Metricool, remove it there too.
         </PreviewAction>
       )}
-      {content.status !== "IDEA" && can("DRAFT") && (
-        <PreviewAction label="Return to draft" title="Return this to draft?" variant="secondary">
+      {content.status !== "IDEA" && canStep(content.status, "DRAFT") && (
+        <ConfirmButton
+          label="Return to draft"
+          accessibleLabel={`Return ${content.title} to draft`}
+          title="Return this to draft?"
+          variant="secondary"
+          {...step("DRAFT")}
+        >
           It will need approval again before it can be scheduled or published.
-        </PreviewAction>
+        </ConfirmButton>
       )}
     </>
   );

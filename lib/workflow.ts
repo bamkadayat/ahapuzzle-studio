@@ -1,4 +1,4 @@
-import type { Status } from "./domain";
+import type { Content, Status } from "./domain";
 
 /**
  * Every allowed status change. Anything missing here is forbidden.
@@ -28,3 +28,24 @@ export function editRule(status: Status): "free" | "returns-to-draft" | "locked"
 
 /** Scheduled and published content stays, so a live post never loses its record. */
 export const DELETABLE: readonly Status[] = ["IDEA", "DRAFT", "READY_FOR_REVIEW", "APPROVED"];
+
+/** The steps of an approval. Scheduling and publishing have their own rules. */
+export const APPROVAL_STEPS = ["DRAFT", "READY_FOR_REVIEW", "APPROVED"] as const;
+export type ApprovalStep = (typeof APPROVAL_STEPS)[number];
+
+/** Leaving SCHEDULED also has to cancel the schedule, so it isn't an approval step. */
+export function canStep(from: Status, to: ApprovalStep): boolean {
+  return from !== "SCHEDULED" && canTransition(from, to);
+}
+
+/** What content still needs before it can be reviewed or approved, as in "an answer". */
+export function missingForReview(
+  c: Pick<Content, "type" | "question" | "answer" | "caption" | "options" | "image">,
+): string[] {
+  const missing: string[] = [];
+  if (!c.question && !c.image) missing.push("a question or an image");
+  if (c.type === "MULTIPLE_CHOICE" && c.options.length < 2) missing.push("at least two options");
+  if (!c.answer) missing.push("an answer");
+  if (!c.caption) missing.push("a caption");
+  return missing;
+}

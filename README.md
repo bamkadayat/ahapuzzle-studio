@@ -2,7 +2,7 @@
 
 Private content studio for AhaPuzzle: plan, review, schedule and track puzzles and quizzes.
 
-**Status:** Phase 5 of 9 is done. Login works. Content can be created, edited, duplicated and deleted, with images. Approval, scheduling and analytics are still previews.
+**Status:** Phase 6 of 9 is done. Login works. Content can be created, edited, reviewed and approved, with images. Scheduling, publishing and analytics are still previews.
 
 ## Run it locally
 
@@ -89,6 +89,13 @@ If you're locked out, run `pnpm admin:setup`. It removes the block.
 - Editing approved content returns it to Draft. Scheduled and published content can't be edited or deleted.
 - Deleting can't be undone. The activity log keeps the title.
 - A change and its activity record are saved together, or not at all.
+
+## Approval
+
+- Idea, Draft, Needs review, Approved. Each step needs a confirmed click, and the activity log records it.
+- Content needs a question or an image, an answer and a caption before it can be reviewed or approved. Multiple choice also needs two options.
+- An approval names the version on screen. If the text changed since, the approval is refused.
+- Editing approved content removes the approval.
 
 ## Images
 

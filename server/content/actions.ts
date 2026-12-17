@@ -2,10 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import type { z } from "zod";
+import { formatList } from "@/lib/format";
 import { getAdmin } from "@/server/auth/session";
 import { db } from "@/server/data/db";
-import { CreateRequest, DeleteRequest, UpdateRequest } from "./input";
-import { createContent, deleteContent, updateContent, type Refusal } from "./service";
+import { CreateRequest, DeleteRequest, StepRequest, UpdateRequest } from "./input";
+import { createContent, deleteContent, takeStep, updateContent, type Refusal } from "./service";
 
 /** `fields` maps a field name to its problem. */
 export type SaveResult = { ok: true; id: string } | { ok: false; error: string; fields?: Record<string, string> };
@@ -53,6 +54,21 @@ export async function deleteContentAction(request: unknown): Promise<SaveResult>
   return save(async () => {
     const refusal = await deleteContent(db(), parsed.data.id);
     return refusal ? { ok: false, error: REFUSED[refusal] } : { ok: true, id: parsed.data.id };
+  });
+}
+
+/** Start a draft, send for review, approve, or return to draft. */
+export async function takeStepAction(request: unknown): Promise<SaveResult> {
+  if (!(await getAdmin())) return SIGNED_OUT;
+  const parsed = StepRequest.safeParse(request);
+  if (!parsed.success) return { ok: false, error: "This request isn't valid. Reload the page, then try again." };
+  return save(async () => {
+    const refusal = await takeStep(db(), parsed.data);
+    if (!refusal) return { ok: true, id: parsed.data.id };
+    if (refusal === "changed") return { ok: false, error: "This content changed after you opened it. Reload the page and check it again." };
+    if (refusal === "not-allowed") return { ok: false, error: "This step isn't possible from the current status. Reload the page." };
+    if (typeof refusal === "object") return { ok: false, error: `This isn't finished. Add ${formatList(refusal.missing)} first.` };
+    return { ok: false, error: REFUSED[refusal] };
   });
 }
 

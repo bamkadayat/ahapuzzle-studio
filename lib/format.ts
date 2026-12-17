@@ -12,3 +12,8 @@ export function formatNumber(value: number): string {
 export function formatPercent(value: number): string {
   return value.toLocaleString("en-US", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
+
+/** "an answer", "an answer and a caption", "a, b and c". */
+export function formatList(items: string[]): string {
+  return new Intl.ListFormat("en-GB").format(items);
+}

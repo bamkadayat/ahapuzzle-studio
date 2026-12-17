@@ -13,6 +13,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MiniCalendar } from "@/components/calendar/mini-calendar";
+import { ActivityList } from "@/components/content/activity-list";
 import { ContentTable } from "@/components/content/content-table";
 import { CategoryDonut } from "@/components/dashboard/category-donut";
 import { Card } from "@/components/ui/card";
@@ -157,25 +158,15 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
             <p className="text-sm">Nothing is scheduled.</p>
           )}
         </Card>
-        <Card title="Recent activity">
-          {activity.length === 0 && <p className="text-sm">Nothing has happened yet.</p>}
-          <ul className="divide-y">
-            {activity.map((a) => (
-              <li key={a.id} className="flex flex-wrap justify-between gap-x-4 py-2.5 text-sm">
-                <span>
-                  {a.action}:{" "}
-                  {a.contentId ? (
-                    <Link href={`/content/${a.contentId}`} className="font-semibold hover:underline">
-                      {a.contentTitle}
-                    </Link>
-                  ) : (
-                    <strong className="font-semibold">{a.contentTitle}</strong>
-                  )}
-                </span>
-                <span>{formatDateTime(a.createdAt, timeZone)}</span>
-              </li>
-            ))}
-          </ul>
+        <Card
+          title="Recent activity"
+          action={
+            <Link href="/activity" className={TEXT_LINK}>
+              View all <ArrowRight aria-hidden className="size-4" />
+            </Link>
+          }
+        >
+          <ActivityList items={activity} timeZone={timeZone} />
         </Card>
       </div>
     </>
