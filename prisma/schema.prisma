@@ -79,15 +79,27 @@ model Session {
   @@index([expiresAt])
 }
 
-/// Failed sign-ins, used to slow down password guessing.
+/// Wrong passwords in a row for one email. One row per email, so checking it is a single key lookup.
+model LoginLock {
+  /// Keyed hash of the email, so guessed addresses aren't stored.
+  emailKey     String    @id
+  failures     Int
+  lastFailedAt DateTime
+  lockedUntil  DateTime?
+
+  @@index([lastFailedAt])
+}
+
+/// Failed sign-ins from all visitors, used to slow down automated guessing.
 model LoginAttempt {
   id        Int      @id @default(autoincrement())
   /// Keyed hash of the visitor's address, not the address itself.
   clientKey String
   createdAt DateTime @default(now())
 
-  @@index([clientKey, createdAt])
-  @@index([createdAt])
+  /// Holds both columns the limit check reads, so it never touches the table itself.
+  @@index([createdAt, clientKey])
+  @@index([clientKey])
 }
 
 model Setting {
