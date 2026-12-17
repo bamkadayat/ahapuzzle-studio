@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ContactEmail, FacebookNotice, LegalPage, Section, linkClass } from "@/components/legal/legal-page";
+import { ContactEmail, LegalPage, Section, linkClass } from "@/components/legal/legal-page";
 
 export const metadata: Metadata = {
   title: "User Data Deletion",
@@ -14,7 +14,12 @@ export default function DataDeletionPage() {
       title="User Data Deletion"
       intro="You can disconnect AhaPuzzle Studio from Facebook at any time, and ask us to delete the data we received from Facebook. You don't need an account in our app to ask."
     >
-      <FacebookNotice />
+      <Section title="If you are the administrator">
+        <p>
+          Open <strong>Settings</strong> in AhaPuzzle Studio and select <strong>Disconnect Facebook</strong>. This deletes the
+          stored tokens, the Facebook ID and the Page details at once, and withdraws the app&apos;s permission on Facebook.
+        </p>
+      </Section>
 
       <Section title="1. Disconnect the app on Facebook">
         <ol>
@@ -57,10 +62,10 @@ export default function DataDeletionPage() {
 
       <Section title="What we delete">
         <ul>
-          <li>your Facebook user ID and name</li>
+          <li>the ID that Facebook created for you in this app</li>
           <li>the stored access tokens</li>
           <li>the details of your connected Pages</li>
-          <li>the post IDs, links and results we received from Facebook</li>
+          <li>the post IDs and links we received from Facebook</li>
         </ul>
         <p>Copies in our providers&apos; backups can remain for a limited time before they are overwritten.</p>
       </Section>
