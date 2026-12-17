@@ -2,7 +2,7 @@
 
 Private content studio for AhaPuzzle: plan, review, schedule and track puzzles and quizzes.
 
-**Status:** Phase 3 of 9, in progress. All screens work with sample data. Nothing is saved, and there is no login yet, so don't deploy this with real content.
+**Status:** Phase 3 of 9, in progress. Login works. The content screens still use sample data, so nothing you do there is saved.
 
 ## Run it locally
 
@@ -10,6 +10,9 @@ You need Node.js 22 and pnpm.
 
 ```sh
 pnpm install
+cp -n .env.example .env.local   # then fill in the values
+pnpm db:migrate
+pnpm admin:setup
 pnpm dev
 ```
 
@@ -49,6 +52,16 @@ To change the schema:
 3. Read the SQL, then run `pnpm test` and `pnpm db:migrate`.
 
 Never edit a migration that has already run. The first one contains two rules added by hand, so keep them if Prisma rebuilds the `Admin` or `ScheduledPost` table.
+
+## Admin login
+
+There is one account and no public registration. Create it, or reset its password, with:
+
+```sh
+pnpm admin:setup
+```
+
+This asks for an email and a password, and signs out every device. Sessions last 12 hours, or 30 days with "Remember me". After 5 failed tries, sign-in is blocked for 15 minutes.
 
 ## Checks
 
