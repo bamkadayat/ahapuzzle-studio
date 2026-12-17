@@ -11,8 +11,8 @@ export default function LegalLayout({ children }: LayoutProps<"/">) {
         <Wordmark />
       </header>
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6 sm:py-14">{children}</main>
-      <footer className="border-t px-4 py-6 text-sm sm:px-6">
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <footer className="border-t py-6 text-sm">
+        <div className="mx-auto flex max-w-3xl flex-wrap px-4 sm:px-6 items-center justify-between gap-x-6 gap-y-2">
           <p>{OPERATOR}</p>
           <nav aria-label="Legal" className="flex flex-wrap gap-x-5">
             {LEGAL_PAGES.map(({ href, label }) => (
