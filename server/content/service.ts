@@ -1,6 +1,7 @@
 import type { Status } from "@/lib/domain";
 import { canStep, DELETABLE, editRule, missingForReview, type ApprovalStep } from "@/lib/workflow";
 import { Prisma, type PrismaClient } from "@/server/generated/prisma/client";
+import { fingerprint } from "./fingerprint";
 import type { ContentInput } from "./input";
 import { getContent } from "./queries";
 
@@ -27,6 +28,7 @@ export async function createContent(
   const creating = db.content.create({
     data: {
       ...fields,
+      fingerprint: fingerprint(fields),
       status,
       options: { create: withPositions(options) },
       media: { create: withRole(imageId) },
@@ -58,6 +60,7 @@ export async function updateContent(
       where: { id, status: current.status, updatedAt: version },
       data: {
         ...fields,
+        fingerprint: fingerprint(fields),
         ...(backToDraft && { status: "DRAFT", approvedAt: null }),
         options: { deleteMany: {}, create: withPositions(options) },
         media: { deleteMany: { role: "PUZZLE" }, create: withRole(imageId) },
