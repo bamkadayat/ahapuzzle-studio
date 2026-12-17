@@ -45,6 +45,28 @@ enum Difficulty {
 enum MediaRole {
   PUZZLE
   ANSWER
+  VIDEO
+  COVER
+}
+
+enum MediaKind {
+  IMAGE
+  VIDEO
+}
+
+enum ContentFormat {
+  POST
+  REEL
+}
+
+enum ContentOrigin {
+  MANUAL
+  CHATGPT
+}
+
+enum Language {
+  EN
+  NO
 }
 
 enum ScheduleState {
@@ -145,6 +167,9 @@ model Content {
   title          String
   category       Category
   type           PuzzleType
+  format         ContentFormat   @default(POST)
+  language       Language        @default(EN)
+  origin         ContentOrigin   @default(MANUAL)
   question       String          @default("")
   answer         String          @default("")
   explanation    String          @default("")
@@ -154,6 +179,8 @@ model Content {
   hashtags       String          @default("")
   status         ContentStatus   @default(IDEA)
   approvedAt     DateTime?
+  /// Finds duplicates (see server/content/fingerprint.ts). Null until the next save of older content.
+  fingerprint    String?
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
   options        ContentOption[]
@@ -161,7 +188,10 @@ model Content {
   scheduledPosts ScheduledPost[]
   publishedPosts PublishedPost[]
   activity       ActivityLog[]
+  script         ReelScript?
+  imported       ContentImport?
 
+  @@index([fingerprint])
   @@index([status, updatedAt])
   @@index([category, updatedAt])
   @@index([updatedAt])
@@ -178,12 +208,52 @@ model ContentOption {
   @@unique([contentId, position])
 }
 
+model ReelScript {
+  contentId String      @id
+  hook      String      @default("")
+  content   Content     @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  scenes    ReelScene[]
+}
+
+model ReelScene {
+  contentId    String
+  position     Int
+  narration    String     @default("")
+  onScreenText String     @default("")
+  /// What the viewer sees.
+  visual       String     @default("")
+  seconds      Float?
+  script       ReelScript @relation(fields: [contentId], references: [contentId], onDelete: Cascade)
+
+  @@id([contentId, position])
+}
+
+/// One item exactly as ChatGPT sent it. Never changed, and kept after its content is deleted.
+model ContentImport {
+  id            String   @id @default(cuid())
+  /// Made once per import, so a double click can't save it twice.
+  importKey     String
+  position      Int
+  formatVersion Int
+  original      String
+  fingerprint   String
+  contentId     String?  @unique
+  createdAt     DateTime @default(now())
+  content       Content? @relation(fields: [contentId], references: [id], onDelete: SetNull)
+
+  @@unique([importKey, position])
+  @@index([fingerprint])
+}
+
 model MediaAsset {
   id         String         @id @default(cuid())
   storageKey String         @unique
   url        String
   fileName   String
   fileType   String
+  kind       MediaKind      @default(IMAGE)
+  /// Only for video.
+  durationMs Int?
   width      Int
   height     Int
   sizeBytes  Int
@@ -194,7 +264,7 @@ model MediaAsset {
   @@index([createdAt])
 }
 
-/// One image per role. An image in use can't be deleted.
+/// One file per role. A file in use can't be deleted.
 model ContentMedia {
   contentId String
   mediaId   String

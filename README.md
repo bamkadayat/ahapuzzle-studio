@@ -90,6 +90,18 @@ If you're locked out, run `pnpm admin:setup`. It removes the block.
 - Deleting can't be undone. The activity log keeps the title.
 - A change and its activity record are saved together, or not at all.
 
+## Import from ChatGPT
+
+ChatGPT creates the content. Studio receives, reviews, approves, publishes and measures it, and never generates content itself.
+
+The import has its data model and server checks. Its screen comes next.
+
+- ChatGPT writes one JSON block in a fixed format (`lib/import-instructions.ts`). The server checks it with the editor's own rules.
+- Imports only add new drafts. They can't change, approve, schedule or publish anything.
+- A puzzle with the same question and answer gives a warning. Reworded puzzles aren't recognised.
+- The original from ChatGPT is kept unchanged in `ContentImport`, also after the draft is edited or deleted.
+- Reel scripts and video files have a place in the data model. Video upload isn't built yet.
+
 ## Approval
 
 - Idea, Draft, Needs review, Approved. Each step needs a confirmed click, and the activity log records it.
