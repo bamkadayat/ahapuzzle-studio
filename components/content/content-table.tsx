@@ -8,68 +8,71 @@ import { Thumbnail } from "./thumbnail";
 
 export function ContentTable({ items, timeZone }: { items: ContentSummary[]; timeZone: string }) {
   return (
-    <table className="w-full text-sm">
-      <caption className="sr-only">Content items</caption>
-      <thead>
-        <tr className="bg-olive/10 text-left">
-          <th scope="col" className="rounded-l-lg px-3 py-2.5 font-semibold">
-            Content
-          </th>
-          <th scope="col" className="hidden px-3 py-2.5 font-semibold md:table-cell">
-            Category
-          </th>
-          <th scope="col" className="hidden px-3 py-2.5 font-semibold md:table-cell">
-            Status
-          </th>
-          <th scope="col" className="hidden px-3 py-2.5 font-semibold sm:table-cell">
-            Updated
-          </th>
-          <th scope="col" className="rounded-r-lg px-3 py-2.5">
-            <span className="sr-only">Actions</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody className="divide-y">
-        {items.map((c) => (
-          <tr key={c.id}>
-            <td className="py-3 pr-3">
-              <div className="flex items-center gap-3">
-                <Thumbnail category={c.category} className="h-14 w-21 shrink-0" />
-                <div className="min-w-0">
-                  <Link href={`/content/${c.id}`} className="font-semibold hover:underline">
-                    {c.title}
-                  </Link>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5 md:hidden">
-                    <StatusBadge status={c.status} />
-                    <CategoryBadge category={c.category} />
+    // Columns follow the width of the card, not of the screen.
+    <div className="@container">
+      <table className="w-full text-sm">
+        <caption className="sr-only">Content items</caption>
+        <thead>
+          <tr className="bg-olive/10 text-left">
+            <th scope="col" className="rounded-l-lg px-3 py-2.5 font-semibold">
+              Content
+            </th>
+            <th scope="col" className="hidden px-3 py-2.5 font-semibold @2xl:table-cell">
+              Category
+            </th>
+            <th scope="col" className="hidden px-3 py-2.5 font-semibold @2xl:table-cell">
+              Status
+            </th>
+            <th scope="col" className="hidden px-3 py-2.5 font-semibold @md:table-cell">
+              Updated
+            </th>
+            <th scope="col" className="rounded-r-lg px-3 py-2.5">
+              <span className="sr-only">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {items.map((c) => (
+            <tr key={c.id}>
+              <td className="py-3 pr-3">
+                <div className="flex items-center gap-3">
+                  <Thumbnail category={c.category} className="h-14 w-21 shrink-0" />
+                  <div className="min-w-0">
+                    <Link href={`/content/${c.id}`} className="font-semibold wrap-anywhere hover:underline">
+                      {c.title}
+                    </Link>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5 @2xl:hidden">
+                      <StatusBadge status={c.status} />
+                      <CategoryBadge category={c.category} />
+                    </div>
                   </div>
                 </div>
-              </div>
-            </td>
-            <td className="hidden px-3 py-3 md:table-cell">
-              <CategoryBadge category={c.category} />
-            </td>
-            <td className="hidden px-3 py-3 md:table-cell">
-              <StatusBadge status={c.status} />
-            </td>
-            <td className="hidden px-3 py-3 whitespace-nowrap sm:table-cell">{formatDate(c.updatedAt, timeZone)}</td>
-            <td className="py-3 text-right">
-              <div className="inline-block">
-                <Menu
-                  label={`Actions for ${c.title}`}
-                  trigger={<Ellipsis aria-hidden className="size-5" />}
-                  triggerClassName="grid size-11 place-items-center rounded-xl hover:bg-olive/15"
-                  items={[
-                    { label: "Open", href: `/content/${c.id}` },
-                    { label: "Edit", href: `/content/${c.id}/edit` },
-                    { label: "Duplicate", href: `/content/new?from=${c.id}` },
-                  ]}
-                />
-              </div>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+              </td>
+              <td className="hidden px-3 py-3 @2xl:table-cell">
+                <CategoryBadge category={c.category} />
+              </td>
+              <td className="hidden px-3 py-3 @2xl:table-cell">
+                <StatusBadge status={c.status} />
+              </td>
+              <td className="hidden px-3 py-3 whitespace-nowrap @md:table-cell">{formatDate(c.updatedAt, timeZone)}</td>
+              <td className="py-3 text-right">
+                <div className="inline-block">
+                  <Menu
+                    label={`Actions for ${c.title}`}
+                    trigger={<Ellipsis aria-hidden className="size-5" />}
+                    triggerClassName="grid size-11 place-items-center rounded-xl hover:bg-olive/15"
+                    items={[
+                      { label: "Open", href: `/content/${c.id}` },
+                      { label: "Edit", href: `/content/${c.id}/edit` },
+                      { label: "Duplicate", href: `/content/new?from=${c.id}` },
+                    ]}
+                  />
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
