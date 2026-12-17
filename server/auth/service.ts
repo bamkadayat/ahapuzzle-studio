@@ -6,8 +6,13 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
+/** This many wrong passwords in a row for one email block it for `LOCK_LENGTH`. */
+export const MAX_FAILURES_PER_EMAIL = 5;
+export const LOCK_LENGTH = 5 * HOUR;
+
+/** Limits one visitor who tries many different emails. */
 export const LIMIT_WINDOW = 15 * MINUTE;
-export const MAX_FAILURES_PER_VISITOR = 5;
+export const MAX_FAILURES_PER_VISITOR = 20;
 /** A backstop for guessing spread over many addresses. */
 export const MAX_FAILURES_TOTAL = 100;
 export const SESSION_LENGTH = 12 * HOUR;
@@ -18,24 +23,55 @@ const hashToken = (token: string) => createHash("sha256").update(token).digest("
 // Checked when the email is unknown, so both failures take equally long.
 let decoy: Promise<string> | undefined;
 
-export type SignInInput = { email: string; password: string; remember: boolean; clientKey: string };
-export type SignInResult = { ok: true; token: string; expiresAt: Date } | { ok: false; reason: "invalid" | "limited" };
+export type SignInInput = { email: string; password: string; remember: boolean; emailKey: string; clientKey: string };
+export type SignInResult =
+  | { ok: true; token: string; expiresAt: Date }
+  | { ok: false; reason: "invalid" | "locked" | "limited" };
+
+/**
+ * Counts a try and reads the lock in one statement, so parallel guesses can't
+ * slip past the limit. Returns false while the email is blocked.
+ *
+ * The lock starts with the last allowed try. A correct password removes it.
+ * Tries made while blocked change nothing, so they never extend the wait.
+ */
+async function reserveTry(db: PrismaClient, emailKey: string, now: Date): Promise<boolean> {
+  const staleBefore = new Date(now.getTime() - LOCK_LENGTH);
+  const lockedUntil = new Date(now.getTime() + LOCK_LENGTH);
+  const rows = await db.$queryRaw<{ failures: number }[]>`
+    INSERT INTO "LoginLock" ("emailKey", "failures", "lastFailedAt", "lockedUntil")
+    VALUES (${emailKey}, 1, ${now}, NULL)
+    ON CONFLICT ("emailKey") DO UPDATE SET
+      "failures" = CASE WHEN "lastFailedAt" <= ${staleBefore} THEN 1 ELSE "failures" + 1 END,
+      "lockedUntil" = CASE
+        WHEN "lastFailedAt" > ${staleBefore} AND "failures" + 1 >= ${MAX_FAILURES_PER_EMAIL} THEN ${lockedUntil}
+        ELSE NULL
+      END,
+      "lastFailedAt" = excluded."lastFailedAt"
+    WHERE "lockedUntil" IS NULL OR "lockedUntil" <= ${now}
+    RETURNING "failures"`;
+  return rows.length === 1;
+}
 
 export async function signIn(db: PrismaClient, input: SignInInput, now = new Date()): Promise<SignInResult> {
-  // Count the attempt before checking the password, so parallel guesses can't slip past the limit.
+  if (!(await reserveTry(db, input.emailKey, now))) return { ok: false, reason: "locked" };
+
+  // Also counted before the password check, for the same reason.
   const attempt = await db.loginAttempt.create({ data: { clientKey: input.clientKey, createdAt: now } });
-  const recent = { createdAt: { gt: new Date(now.getTime() - LIMIT_WINDOW) } };
-  const [byVisitor, total] = await Promise.all([
-    db.loginAttempt.count({ where: { ...recent, clientKey: input.clientKey } }),
-    db.loginAttempt.count({ where: recent }),
-  ]);
-  if (byVisitor > MAX_FAILURES_PER_VISITOR || total > MAX_FAILURES_TOTAL) {
+  const [recent] = await db.$queryRaw<{ total: number | bigint; byVisitor: number | bigint }[]>`
+    SELECT COUNT(*) AS "total", COUNT(CASE WHEN "clientKey" = ${input.clientKey} THEN 1 END) AS "byVisitor"
+    FROM "LoginAttempt"
+    WHERE "createdAt" > ${new Date(now.getTime() - LIMIT_WINDOW)}`;
+  if (Number(recent.byVisitor) > MAX_FAILURES_PER_VISITOR || Number(recent.total) > MAX_FAILURES_TOTAL) {
     // Blocked tries don't count, so the wait never grows.
     await db.loginAttempt.deleteMany({ where: { id: attempt.id } });
     return { ok: false, reason: "limited" };
   }
 
-  const admin = await db.admin.findUnique({ where: { email: input.email.trim().toLowerCase() } });
+  const admin = await db.admin.findUnique({
+    where: { email: input.email },
+    select: { id: true, passwordHash: true },
+  });
   const stored = admin?.passwordHash ?? (await (decoy ??= hashPassword(randomBytes(16).toString("hex"))));
   const matches = await verifyPassword(input.password, stored);
   if (!admin || !matches) return { ok: false, reason: "invalid" };
@@ -45,6 +81,9 @@ export async function signIn(db: PrismaClient, input: SignInInput, now = new Dat
   await db.$transaction([
     db.session.create({ data: { tokenHash: hashToken(token), adminId: admin.id, createdAt: now, expiresAt } }),
     db.session.deleteMany({ where: { expiresAt: { lte: now } } }),
+    db.loginLock.deleteMany({
+      where: { OR: [{ emailKey: input.emailKey }, { lastFailedAt: { lt: new Date(now.getTime() - DAY) } }] },
+    }),
     db.loginAttempt.deleteMany({
       where: { OR: [{ clientKey: input.clientKey }, { createdAt: { lt: new Date(now.getTime() - DAY) } }] },
     }),
@@ -58,11 +97,12 @@ export async function findAdmin(
   now = new Date(),
 ): Promise<{ email: string } | null> {
   if (!token) return null;
-  const session = await db.session.findUnique({
-    where: { tokenHash: hashToken(token) },
-    select: { expiresAt: true, admin: { select: { email: true } } },
-  });
-  return session && session.expiresAt > now ? session.admin : null;
+  // Runs on every page, so it is one joined query instead of Prisma's two.
+  const [admin] = await db.$queryRaw<{ email: string }[]>`
+    SELECT a."email"
+    FROM "Session" s JOIN "Admin" a ON a."id" = s."adminId"
+    WHERE s."tokenHash" = ${hashToken(token)} AND s."expiresAt" > ${now}`;
+  return admin ?? null;
 }
 
 export async function signOut(db: PrismaClient, token: string | undefined): Promise<void> {

@@ -3,6 +3,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { hashPassword, verifyPassword } from "@/server/auth/password.mjs";
 import {
   LIMIT_WINDOW,
+  LOCK_LENGTH,
+  MAX_FAILURES_PER_EMAIL,
   MAX_FAILURES_PER_VISITOR,
   MAX_FAILURES_TOTAL,
   REMEMBERED_SESSION_LENGTH,
@@ -26,10 +28,16 @@ afterAll(() => t.close());
 beforeEach(async () => {
   await t.prisma.session.deleteMany();
   await t.prisma.loginAttempt.deleteMany();
+  await t.prisma.loginLock.deleteMany();
 });
 
 const attempt = (over: Partial<Parameters<typeof signIn>[1]> = {}, now = NOW) =>
-  signIn(t.prisma, { email: "admin@example.com", password: PASSWORD, remember: false, clientKey: "home", ...over }, now);
+  signIn(
+    t.prisma,
+    { email: "admin@example.com", password: PASSWORD, remember: false, clientKey: "home", emailKey: over.email ?? "admin", ...over },
+    now,
+  );
+const wrong = (now = NOW) => attempt({ password: "wrong" }, now);
 async function token(over = {}) {
   const result = await attempt(over);
   if (!result.ok) throw new Error(result.reason);
@@ -49,7 +57,7 @@ describe("passwords", () => {
 
 describe("sessions", () => {
   it("signs in and recognises the session", async () => {
-    expect(await findAdmin(t.prisma, await token({ email: "  ADMIN@example.com " }), NOW)).toEqual({ email: "admin@example.com" });
+    expect(await findAdmin(t.prisma, await token(), NOW)).toEqual({ email: "admin@example.com" });
   });
 
   it("stores only a hash of the token", async () => {
@@ -86,16 +94,56 @@ describe("failed sign-ins", () => {
     expect(await t.prisma.session.count()).toBe(0);
   });
 
-  it("blocks one visitor after too many failures, then lets them back in", async () => {
-    for (let i = 0; i < MAX_FAILURES_PER_VISITOR; i++) await attempt({ password: "wrong" });
-    expect(await attempt()).toEqual({ ok: false, reason: "limited" });
-    expect((await attempt({ clientKey: "elsewhere" })).ok).toBe(true);
-    expect((await attempt({}, later(LIMIT_WINDOW))).ok).toBe(true);
+  it("blocks an email for exactly 5 hours after 5 wrong passwords", async () => {
+    expect([MAX_FAILURES_PER_EMAIL, LOCK_LENGTH]).toEqual([5, 5 * 3_600_000]);
+    for (let i = 0; i < 5; i++) expect(await wrong(later(i * 1000))).toEqual({ ok: false, reason: "invalid" });
+    const lockedAt = 4000;
+    // Even the right password, from another address.
+    expect(await attempt({ clientKey: "elsewhere" }, later(lockedAt + 1))).toEqual({ ok: false, reason: "locked" });
+    expect(await attempt({}, later(lockedAt + LOCK_LENGTH - 1))).toEqual({ ok: false, reason: "locked" });
+    expect((await attempt({}, later(lockedAt + LOCK_LENGTH))).ok).toBe(true);
+  });
+
+  it("gives 5 new tries after the block ends", async () => {
+    for (let i = 0; i < 5; i++) await wrong();
+    const after = later(LOCK_LENGTH);
+    for (let i = 0; i < 5; i++) expect(await wrong(after)).toEqual({ ok: false, reason: "invalid" });
+    expect(await wrong(after)).toEqual({ ok: false, reason: "locked" });
+  });
+
+  it("starts counting again after a correct password", async () => {
+    for (let i = 0; i < 4; i++) await wrong();
+    expect((await attempt()).ok).toBe(true);
+    for (let i = 0; i < 4; i++) await wrong();
+    expect((await attempt()).ok).toBe(true);
+  });
+
+  it("treats unknown emails the same, and doesn't block other emails", async () => {
+    const stranger = { email: "nobody@example.com" };
+    for (let i = 0; i < 5; i++) expect(await attempt(stranger)).toEqual({ ok: false, reason: "invalid" });
+    expect(await attempt(stranger)).toEqual({ ok: false, reason: "locked" });
+    expect((await attempt()).ok).toBe(true);
+  });
+
+  it("keeps existing sessions while the email is blocked", async () => {
+    const value = await token();
+    for (let i = 0; i < 5; i++) await wrong();
+    expect(await findAdmin(t.prisma, value, NOW)).not.toBeNull();
   });
 
   it("can't be bypassed by guessing in parallel", async () => {
-    const results = await Promise.all(Array.from({ length: 12 }, () => attempt({ password: "wrong" })));
-    expect(results.filter((r) => !r.ok && r.reason === "invalid").length).toBeLessThanOrEqual(MAX_FAILURES_PER_VISITOR);
+    const results = await Promise.all(Array.from({ length: 12 }, () => wrong()));
+    expect(results.filter((r) => !r.ok && r.reason === "invalid")).toHaveLength(5);
+    expect(results.filter((r) => !r.ok && r.reason === "locked")).toHaveLength(7);
+  });
+
+  it("limits one visitor who tries many emails", async () => {
+    await t.prisma.loginAttempt.createMany({
+      data: Array.from({ length: MAX_FAILURES_PER_VISITOR }, () => ({ clientKey: "home", createdAt: NOW })),
+    });
+    expect(await attempt()).toEqual({ ok: false, reason: "limited" });
+    expect((await attempt({ clientKey: "elsewhere" })).ok).toBe(true);
+    expect((await attempt({}, later(LIMIT_WINDOW))).ok).toBe(true);
   });
 
   it("stops guessing spread over many addresses", async () => {
@@ -123,12 +171,14 @@ describe("setup command", () => {
     expect(await t.prisma.admin.findFirst()).toEqual(before);
   });
 
-  it("replaces the login, never prints the password, and signs out every device", async () => {
+  it("replaces the login, never prints the password, signs out every device and removes a block", async () => {
     const old = await token();
+    for (let i = 0; i < 5; i++) await wrong();
     const result = run("New@Example.com", "a brand new password", "a brand new password");
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout + result.stderr).not.toContain("brand new");
     expect(await findAdmin(t.prisma, old, NOW)).toBeNull();
+    expect(await t.prisma.loginLock.count()).toBe(0);
     expect((await attempt()).ok).toBe(false);
     expect((await attempt({ email: "new@example.com", password: "a brand new password" })).ok).toBe(true);
     expect(await t.prisma.admin.count()).toBe(1);

@@ -56,6 +56,7 @@ try {
         args: [email, passwordHash, now, now],
       },
       `DELETE FROM "Session"`,
+      `DELETE FROM "LoginLock"`,
       `DELETE FROM "LoginAttempt"`,
     ],
     "write",
