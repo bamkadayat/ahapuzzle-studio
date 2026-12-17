@@ -26,6 +26,8 @@
 @layer base {
   html {
     color-scheme: light;
+    /* New pages and focused fields stop below the sticky header, not under it. */
+    scroll-padding-top: 12rem;
   }
   body {
     @apply bg-cornsilk text-forest;
