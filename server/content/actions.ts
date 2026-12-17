@@ -1,0 +1,56 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import type { z } from "zod";
+import { getAdmin } from "@/server/auth/session";
+import { db } from "@/server/data/db";
+import { CreateRequest, UpdateRequest } from "./input";
+import { createContent, updateContent, type Refusal } from "./service";
+
+/** `fields` maps a field name to its problem. */
+export type SaveResult = { ok: true; id: string } | { ok: false; error: string; fields?: Record<string, string> };
+
+const REFUSED: Record<Refusal, string> = {
+  missing: "This content no longer exists. It may have been deleted.",
+  locked: "Scheduled and published posts can't be changed.",
+  changed: "This content was changed somewhere else after you opened it. Copy your text, reload the page, then try again.",
+};
+// An error instead of a redirect, so nothing typed in the form is lost.
+const SIGNED_OUT = { ok: false, error: "You're signed out. Sign in again in another tab, then come back and try again." } as const;
+
+function invalid(error: z.ZodError): SaveResult {
+  const fields: Record<string, string> = {};
+  for (const { path, message } of error.issues) if (path[0] === "content" && path[1]) fields[String(path[1])] ??= message;
+  return { ok: false, error: "Check the marked fields. Nothing was saved.", fields };
+}
+
+/** Arguments come from the browser, so they are `unknown` until checked. */
+export async function createContentAction(request: unknown): Promise<SaveResult> {
+  if (!(await getAdmin())) return SIGNED_OUT;
+  const parsed = CreateRequest.safeParse(request);
+  if (!parsed.success) return invalid(parsed.error);
+  return save(async () => ({ ok: true, id: await createContent(db(), parsed.data.content, parsed.data.status) }));
+}
+
+export async function updateContentAction(request: unknown): Promise<SaveResult> {
+  if (!(await getAdmin())) return SIGNED_OUT;
+  const parsed = UpdateRequest.safeParse(request);
+  if (!parsed.success) return invalid(parsed.error);
+  return save(async () => {
+    const refusal = await updateContent(db(), parsed.data);
+    return refusal ? { ok: false, error: REFUSED[refusal] } : { ok: true, id: parsed.data.id };
+  });
+}
+
+async function save(change: () => Promise<SaveResult>): Promise<SaveResult> {
+  try {
+    const result = await change();
+    // Every page shows content, so pages kept in the browser are out of date.
+    if (result.ok) revalidatePath("/", "layout");
+    return result;
+  } catch (error) {
+    // Only the type, because the message can contain what was typed.
+    console.error("Saving content failed:", error instanceof Error ? error.name : "unknown error");
+    return { ok: false, error: "We couldn't save this right now. Your text is still here, so try again in a minute." };
+  }
+}
