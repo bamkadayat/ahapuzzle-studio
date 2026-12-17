@@ -75,8 +75,40 @@ model Session {
   createdAt DateTime @default(now())
   expiresAt DateTime
   admin     Admin    @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  oauth     OAuthState[]
 
   @@index([expiresAt])
+}
+
+/// One started Facebook login. Used once, by the session that started it.
+model OAuthState {
+  /// SHA-256 of the value sent to Facebook.
+  stateHash   String   @id
+  sessionHash String
+  expiresAt   DateTime
+  session     Session  @relation(fields: [sessionHash], references: [tokenHash], onDelete: Cascade)
+
+  @@index([sessionHash])
+}
+
+/// The connected Page. Tokens are encrypted (see server/crypto.ts).
+model FacebookConnection {
+  /// Always 1, because the app publishes to one Page.
+  id             Int       @id @default(1)
+  /// The person's ID for this app only. Needed to withdraw the permission.
+  userId         String
+  /// Kept only until a Page is chosen.
+  userToken      String?
+  userTokenUntil DateTime?
+  pageId         String?
+  pageName       String?
+  pageToken      String?
+  /// When Facebook stops accepting the token, if it said so.
+  expiresAt      DateTime?
+  /// Facebook refused the token, so the admin has to connect again.
+  needsReconnect Boolean   @default(false)
+  checkedAt      DateTime?
+  updatedAt      DateTime  @updatedAt
 }
 
 /// Wrong passwords in a row for one email. One row per email, so checking it is a single key lookup.
