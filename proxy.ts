@@ -13,4 +13,5 @@ export function proxy(request: NextRequest) {
   return NextResponse.redirect(new URL("/login", request.url));
 }
 
-export const config = { matcher: ["/((?!login$|logout$|_next/static/|_next/image$|icon.svg$).*)"] };
+/** Everything needs a login except the pages and files listed here. */
+export const config = { matcher: ["/((?!login$|logout$|privacy$|data-deletion$|terms$|_next/static/|_next/image$|icon.svg$).*)"] };
