@@ -1,7 +1,8 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { dayLabel, monthLabel, monthWeeks, shiftMonth } from "@/lib/dates";
-import { eventsByDay, type CalendarEvent } from "./events";
+import type { CalendarEvent } from "@/lib/domain";
+import { eventsByDay } from "./events";
 
 const NAV = "grid size-11 place-items-center rounded-xl hover:bg-olive/15";
 const DOT = { scheduled: "bg-olive", published: "bg-copper" } as const;
@@ -20,8 +21,7 @@ export function MiniCalendar({
   hrefFor: (month: string) => string;
 }) {
   const byDay = eventsByDay(events, timeZone);
-  const inMonth = [...byDay].filter(([day]) => day.startsWith(month)).flatMap(([, list]) => list);
-  const count = (kind: CalendarEvent["kind"]) => inMonth.filter((e) => e.kind === kind).length;
+  const count = (kind: CalendarEvent["kind"]) => events.filter((e) => e.kind === kind).length;
 
   return (
     <div>
@@ -65,7 +65,7 @@ export function MiniCalendar({
                         <span className={face}>{Number(day.slice(8))}</span>
                         <span className="mt-0.5 flex h-1.5 justify-center gap-0.5">
                           {list.slice(0, 3).map((e) => (
-                            <span key={e.content.id} className={`size-1.5 rounded-full ${DOT[e.kind]}`} />
+                            <span key={e.id} className={`size-1.5 rounded-full ${DOT[e.kind]}`} />
                           ))}
                         </span>
                       </Link>

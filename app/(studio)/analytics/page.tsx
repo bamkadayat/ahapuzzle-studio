@@ -5,11 +5,11 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { inputClass, labelClass } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
-import { SampleAction } from "@/components/ui/sample-action";
+import { PreviewAction } from "@/components/ui/preview-action";
 import { formatDate } from "@/lib/dates";
-import { engagementRate, type Content, type Metrics } from "@/lib/domain";
+import { engagementRate, type Metrics, type PublishedPost } from "@/lib/domain";
 import { formatNumber, formatPercent } from "@/lib/format";
-import { getTimeZone, listContent } from "@/server/data/content";
+import { getTimeZone, listPublished } from "@/server/data/content";
 
 export const metadata: Metadata = { title: "Analytics" };
 
@@ -26,21 +26,23 @@ function Value({ value, format = formatNumber }: { value: number | null; format?
   return value === null ? <span className="text-xs italic">Not available</span> : format(value);
 }
 
-function total(posts: Content[], key: keyof Metrics) {
+function total(posts: PublishedPost[], key: keyof Metrics) {
   const known = posts.flatMap((p) => p.metrics?.[key] ?? []);
   return { sum: known.length ? known.reduce((a, b) => a + b, 0) : null, known: known.length };
 }
 
 export default async function AnalyticsPage() {
-  const [posts, timeZone] = await Promise.all([listContent({ status: "PUBLISHED" }), getTimeZone()]);
+  const [posts, timeZone] = await Promise.all([listPublished(), getTimeZone()]);
   const withReach = posts.filter((p) => p.metrics?.reach != null).sort((a, b) => b.metrics!.reach! - a.metrics!.reach!);
   const maxReach = withReach[0]?.metrics?.reach || 1;
 
   return (
     <>
-      <PageHeader title="Analytics" description="Sample figures only. These are not real post results." />
+      <PageHeader title="Analytics" description="Results for your newest published posts." />
       {posts.length === 0 ? (
-        <EmptyState icon={ChartColumn} title="No published posts yet" />
+        <EmptyState icon={ChartColumn} title="No published posts yet">
+          <p>Results appear here after you publish a post.</p>
+        </EmptyState>
       ) : (
         <>
           <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
@@ -111,11 +113,11 @@ export default async function AnalyticsPage() {
                   {posts.map((p) => (
                     <tr key={p.id}>
                       <td className="px-3 py-2">
-                        <Link href={`/content/${p.id}`} className="font-semibold hover:underline">
+                        <Link href={`/content/${p.contentId}`} className="font-semibold hover:underline">
                           {p.title}
                         </Link>
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap">{p.publishedAt && formatDate(p.publishedAt, timeZone)}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">{formatDate(p.publishedAt, timeZone)}</td>
                       {METRICS.map((m) => (
                         <td key={m.key} className="px-3 py-2 text-right tabular-nums">
                           <Value value={p.metrics?.[m.key] ?? null} />
@@ -125,7 +127,7 @@ export default async function AnalyticsPage() {
                         <Value value={p.metrics && engagementRate(p.metrics)} format={formatPercent} />
                       </td>
                       <td className="py-2 text-right">
-                        <SampleAction label="Update" confirmLabel="Save metrics" title={`Metrics for “${p.title}”`} variant="quiet">
+                        <PreviewAction label="Update" confirmLabel="Save metrics" title={`Metrics for “${p.title}”`} variant="quiet">
                           Leave a field empty if the number isn&apos;t available. Enter 0 only for a real zero.
                           <div className="mt-4 grid grid-cols-2 gap-3">
                             {METRICS.map((m) => (
@@ -144,7 +146,7 @@ export default async function AnalyticsPage() {
                               </div>
                             ))}
                           </div>
-                        </SampleAction>
+                        </PreviewAction>
                       </td>
                     </tr>
                   ))}

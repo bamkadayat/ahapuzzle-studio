@@ -2,14 +2,14 @@ import { Copy, Pencil } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Artwork } from "@/components/content/artwork";
 import { StatusActions } from "@/components/content/status-actions";
+import { Thumbnail } from "@/components/content/thumbnail";
 import { WorkflowSteps } from "@/components/content/workflow-steps";
 import { CategoryBadge, StatusBadge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
-import { SampleAction } from "@/components/ui/sample-action";
+import { PreviewAction } from "@/components/ui/preview-action";
 import { formatDateTime } from "@/lib/dates";
 import { DIFFICULTY_LABEL, PUZZLE_TYPE_LABEL } from "@/lib/domain";
 import { editRule } from "@/lib/workflow";
@@ -28,8 +28,6 @@ export default async function ContentDetailPage({ params }: PageProps<"/content/
     ["Created", content.createdAt],
     ["Updated", content.updatedAt],
     ["Approved", content.approvedAt],
-    ["Scheduled for", content.scheduledAt],
-    ["Published", content.publishedAt],
   ] as const;
 
   return (
@@ -43,9 +41,9 @@ export default async function ContentDetailPage({ params }: PageProps<"/content/
         <Link href={`/content/new?from=${content.id}`} className={buttonClass("secondary")}>
           <Copy aria-hidden className="size-4" /> Duplicate
         </Link>
-        <SampleAction label="Delete" confirmLabel="Delete content" title={`Delete “${content.title}”?`} variant="secondary">
+        <PreviewAction label="Delete" confirmLabel="Delete content" title={`Delete “${content.title}”?`} variant="secondary">
           This can&apos;t be undone. Its image stays in the image library.
-        </SampleAction>
+        </PreviewAction>
       </PageHeader>
 
       <Card title="Status" action={<StatusBadge status={content.status} />}>
@@ -83,13 +81,13 @@ export default async function ContentDetailPage({ params }: PageProps<"/content/
           </Card>
           <Card title="Caption">
             <p className="text-sm whitespace-pre-line">{content.caption || "Not written yet"}</p>
-            {content.hashtags.length > 0 && <p className="mt-3 text-sm font-semibold text-olive">{content.hashtags.join(" ")}</p>}
+            {content.hashtags && <p className="mt-3 text-sm font-semibold text-olive">{content.hashtags}</p>}
           </Card>
         </div>
         <div className="grid gap-5">
           <Card title="Image">
-            <Artwork media={content.media} alt={`Image for ${content.title}`} className="aspect-3/2 w-full" />
-            {content.media && <p className="mt-3 text-sm wrap-anywhere">{content.media.fileName}</p>}
+            <Thumbnail category={content.category} className="aspect-3/2 w-full" />
+            <p className="mt-3 text-sm">No image yet. You can add images in the next phase.</p>
           </Card>
           <Card title={`Dates (${timeZone})`}>
             <dl className="space-y-2 text-sm">

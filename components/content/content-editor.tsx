@@ -15,14 +15,13 @@ import {
   PUZZLE_TYPE_LABEL,
   type Content,
   type ContentOption,
-  type MediaAsset,
 } from "@/lib/domain";
-import { Artwork } from "./artwork";
+import { Thumbnail } from "./thumbnail";
 
 type Draft = Pick<
   Content,
   "title" | "category" | "type" | "question" | "answer" | "explanation" | "difficulty" | "caption"
-> & { hashtags: string; mediaId: string; options: ContentOption[] };
+> & { hashtags: string; options: ContentOption[] };
 
 const MAX_OPTIONS = 6;
 const MIN_OPTIONS = 2;
@@ -37,8 +36,7 @@ function toDraft(source?: Content, copy = false): Draft {
     explanation: source?.explanation ?? "",
     difficulty: source?.difficulty ?? "EASY",
     caption: source?.caption ?? "",
-    hashtags: source?.hashtags.join(" ") ?? "#AhaPuzzle",
-    mediaId: source?.media?.id ?? "",
+    hashtags: source?.hashtags ?? "#AhaPuzzle",
     options: source?.options.length
       ? source.options
       : [
@@ -63,12 +61,10 @@ function Field({ label, children }: { label: string; children: (id: string) => R
 export function ContentEditor({
   source,
   copy = false,
-  media,
   cancelHref,
 }: {
   source?: Content;
   copy?: boolean;
-  media: MediaAsset[];
   cancelHref: string;
 }) {
   const [draft, setDraft] = useState(() => toDraft(source, copy));
@@ -84,7 +80,6 @@ export function ContentEditor({
     onChange: (e: { target: { value: string } }) => set(key, e.target.value),
     className: inputClass,
   });
-  const asset = media.find((m) => m.id === draft.mediaId) ?? null;
 
   return (
     <form
@@ -195,25 +190,13 @@ export function ContentEditor({
           <div className="grid gap-4">
             <Field label="Caption">{(id) => <textarea id={id} rows={5} maxLength={2200} {...text("caption")} />}</Field>
             <Field label="Hashtags (separate with spaces)">{(id) => <input id={id} maxLength={300} {...text("hashtags")} />}</Field>
-            <Field label="Image">
-              {(id) => (
-                <select id={id} value={draft.mediaId} onChange={(e) => set("mediaId", e.target.value)} className={inputClass}>
-                  <option value="">No image</option>
-                  {media.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.fileName}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
           </div>
         </Card>
       </div>
 
       <div className="grid gap-5 xl:sticky xl:top-24">
         <Card title="Post preview">
-          <Artwork media={asset} alt={asset ? "Selected image" : ""} className="aspect-3/2 w-full" />
+          <Thumbnail category={draft.category} className="aspect-3/2 w-full" />
           <p className="mt-4 text-sm wrap-anywhere whitespace-pre-line">{draft.caption || "Your caption will appear here."}</p>
           <p className="mt-2 text-sm font-semibold wrap-anywhere text-olive">{draft.hashtags}</p>
         </Card>
@@ -230,7 +213,7 @@ export function ContentEditor({
             {submitted && (
               <p className="mt-4 flex gap-2 rounded-xl bg-clay/30 p-3 text-sm font-medium">
                 <Info aria-hidden className="size-5 shrink-0" />
-                This is a preview with sample data. Your draft was not saved.
+                Saving isn&apos;t available yet. Your draft was not saved.
               </p>
             )}
           </div>

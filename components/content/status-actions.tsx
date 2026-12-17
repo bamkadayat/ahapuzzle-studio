@@ -1,7 +1,9 @@
-import { SampleAction } from "@/components/ui/sample-action";
+import { PreviewAction } from "@/components/ui/preview-action";
 import { inputClass, labelClass } from "@/components/ui/field";
 import type { Content, Status } from "@/lib/domain";
 import { canTransition } from "@/lib/workflow";
+
+type Post = Pick<Content, "id" | "title" | "status" | "caption" | "hashtags">;
 
 function DateTimeField({ id, timeZone }: { id: string; timeZone: string }) {
   return (
@@ -14,40 +16,40 @@ function DateTimeField({ id, timeZone }: { id: string; timeZone: string }) {
   );
 }
 
-function FinalPost({ content }: { content: Content }) {
+function FinalPost({ content }: { content: Post }) {
   return (
     <blockquote className="mt-4 max-h-48 overflow-y-auto rounded-xl border p-3 whitespace-pre-line">
       {content.caption}
       {"\n\n"}
-      {content.hashtags.join(" ")}
+      {content.hashtags}
     </blockquote>
   );
 }
 
 /** Shows only the status changes the workflow allows from here. */
-export function StatusActions({ content, timeZone }: { content: Content; timeZone: string }) {
+export function StatusActions({ content, timeZone }: { content: Post; timeZone: string }) {
   const can = (to: Status) => canTransition(content.status, to);
   const scheduled = content.status === "SCHEDULED";
   return (
     <>
       {content.status === "IDEA" && can("DRAFT") && (
-        <SampleAction label="Start draft" title="Turn this idea into a draft?">
+        <PreviewAction label="Start draft" title="Turn this idea into a draft?">
           You can then add the answer, caption and image.
-        </SampleAction>
+        </PreviewAction>
       )}
       {can("READY_FOR_REVIEW") && (
-        <SampleAction label="Send for review" title="Send for review?">
+        <PreviewAction label="Send for review" title="Send for review?">
           It will appear in the approval queue.
-        </SampleAction>
+        </PreviewAction>
       )}
       {content.status === "READY_FOR_REVIEW" && can("APPROVED") && (
-        <SampleAction label="Approve" title={`Approve “${content.title}”?`}>
+        <PreviewAction label="Approve" title={`Approve “${content.title}”?`}>
           Approving does not schedule or publish it. Check the final text:
           <FinalPost content={content} />
-        </SampleAction>
+        </PreviewAction>
       )}
       {(can("SCHEDULED") || scheduled) && (
-        <SampleAction
+        <PreviewAction
           label={scheduled ? "Change date" : "Schedule"}
           confirmLabel={scheduled ? "Confirm new date" : "Confirm schedule"}
           title={scheduled ? "Change the publishing date?" : `Schedule “${content.title}”?`}
@@ -55,10 +57,10 @@ export function StatusActions({ content, timeZone }: { content: Content; timeZon
           Check the final text, then choose when it should go out.
           <FinalPost content={content} />
           <DateTimeField id={`date-${content.id}`} timeZone={timeZone} />
-        </SampleAction>
+        </PreviewAction>
       )}
       {can("PUBLISHED") && (
-        <SampleAction label="Mark as published" title="Is this post live?" variant="secondary">
+        <PreviewAction label="Mark as published" title="Is this post live?" variant="secondary">
           Publish it in Metricool first. Then paste the post link here to confirm.
           <div className="mt-4">
             <label htmlFor={`url-${content.id}`} className={labelClass}>
@@ -66,22 +68,22 @@ export function StatusActions({ content, timeZone }: { content: Content; timeZon
             </label>
             <input id={`url-${content.id}`} type="url" placeholder="https://" className={inputClass} />
           </div>
-        </SampleAction>
+        </PreviewAction>
       )}
       {scheduled && (
-        <SampleAction
+        <PreviewAction
           label="Cancel schedule"
           confirmLabel="Yes, cancel the schedule"
           title="Cancel this scheduled post?"
           variant="secondary"
         >
           It goes back to Approved. If you already scheduled it in Metricool, remove it there too.
-        </SampleAction>
+        </PreviewAction>
       )}
       {content.status !== "IDEA" && can("DRAFT") && (
-        <SampleAction label="Return to draft" title="Return this to draft?" variant="secondary">
+        <PreviewAction label="Return to draft" title="Return this to draft?" variant="secondary">
           It will need approval again before it can be scheduled or published.
-        </SampleAction>
+        </PreviewAction>
       )}
     </>
   );

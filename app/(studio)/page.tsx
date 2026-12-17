@@ -12,33 +12,44 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { toEvents } from "@/components/calendar/events";
 import { MiniCalendar } from "@/components/calendar/mini-calendar";
 import { ContentTable } from "@/components/content/content-table";
 import { CategoryDonut } from "@/components/dashboard/category-donut";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { dayKey, formatDateTime, parseMonth } from "@/lib/dates";
-import { CATEGORIES, type Category, type Status } from "@/lib/domain";
-import { getNow, getTimeZone, listActivity, listContent } from "@/server/data/content";
+import { CATEGORIES, STATUSES, type Category, type Status } from "@/lib/domain";
+import {
+  countContent,
+  getNow,
+  getTimeZone,
+  listActivity,
+  listEvents,
+  listRecent,
+  listUpcoming,
+} from "@/server/data/content";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 const TEXT_LINK = "inline-flex min-h-8 items-center gap-1 rounded-lg text-sm font-semibold text-olive hover:underline";
 
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
-  const params = await searchParams;
-  const [items, activity, now, timeZone] = await Promise.all([
-    listContent(),
+  const [params, now, timeZone] = await Promise.all([searchParams, getNow(), getTimeZone()]);
+  const today = dayKey(now, timeZone);
+  const month = parseMonth(params.month) ?? today.slice(0, 7);
+  const [counts, recent, activity, upcoming, events] = await Promise.all([
+    countContent(),
+    listRecent(5),
     listActivity(5),
-    getNow(),
-    getTimeZone(),
+    listUpcoming(5),
+    listEvents(month, timeZone),
   ]);
 
-  const count = (s: Status) => items.filter((c) => c.status === s).length;
+  const count = (s: Status) => counts.byStatus[s] ?? 0;
+  const total = STATUSES.reduce((sum, s) => sum + count(s), 0);
   const ideas = count("IDEA");
   const stats = [
-    { label: "Total content", value: items.length, icon: Layers, href: "/content", tint: "bg-olive/20" },
+    { label: "Total content", value: total, icon: Layers, href: "/content", tint: "bg-olive/20" },
     {
       label: "Drafts",
       value: count("DRAFT"),
@@ -52,13 +63,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
     { label: "Scheduled", value: count("SCHEDULED"), icon: CalendarDays, href: "/calendar", tint: "bg-clay/15" },
     { label: "Published", value: count("PUBLISHED"), icon: Send, href: "/content?status=PUBLISHED", tint: "bg-clay/35" },
   ];
-  const byCategory = Object.fromEntries(
-    CATEGORIES.map((c) => [c, items.filter((i) => i.category === c).length]),
-  ) as Record<Category, number>;
-
-  const events = toEvents(items);
-  const upcoming = events.filter((e) => e.kind === "scheduled").slice(0, 5);
-  const today = dayKey(now, timeZone);
+  const byCategory = Object.fromEntries(CATEGORIES.map((c) => [c, counts.byCategory[c] ?? 0])) as Record<Category, number>;
 
   return (
     <>
@@ -88,11 +93,20 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
             </Link>
           }
         >
-          <ContentTable items={items.slice(0, 5)} timeZone={timeZone} />
+          {recent.length ? (
+            <ContentTable items={recent} timeZone={timeZone} />
+          ) : (
+            <p className="text-sm">
+              Nothing here yet.{" "}
+              <Link href="/content/new" className="font-semibold text-olive underline">
+                Create your first puzzle
+              </Link>
+            </p>
+          )}
         </Card>
         <Card title="Publishing calendar">
           <MiniCalendar
-            month={parseMonth(params.month) ?? today.slice(0, 7)}
+            month={month}
             today={today}
             events={events}
             timeZone={timeZone}
@@ -128,10 +142,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         <Card title="Upcoming posts">
           {upcoming.length ? (
             <ul className="divide-y">
-              {upcoming.map(({ content, at }) => (
-                <li key={content.id} className="flex flex-wrap justify-between gap-x-4 py-2.5 text-sm">
-                  <Link href={`/content/${content.id}`} className="font-semibold hover:underline">
-                    {content.title}
+              {upcoming.map(({ id, contentId, title, at }) => (
+                <li key={id} className="flex flex-wrap justify-between gap-x-4 py-2.5 text-sm">
+                  <Link href={`/content/${contentId}`} className="font-semibold hover:underline">
+                    {title}
                   </Link>
                   <span>
                     {formatDateTime(at, timeZone)} {timeZone}
@@ -144,16 +158,21 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
           )}
         </Card>
         <Card title="Recent activity">
+          {activity.length === 0 && <p className="text-sm">Nothing has happened yet.</p>}
           <ul className="divide-y">
             {activity.map((a) => (
               <li key={a.id} className="flex flex-wrap justify-between gap-x-4 py-2.5 text-sm">
                 <span>
                   {a.action}:{" "}
-                  <Link href={`/content/${a.contentId}`} className="font-semibold hover:underline">
-                    {a.contentTitle}
-                  </Link>
+                  {a.contentId ? (
+                    <Link href={`/content/${a.contentId}`} className="font-semibold hover:underline">
+                      {a.contentTitle}
+                    </Link>
+                  ) : (
+                    <strong className="font-semibold">{a.contentTitle}</strong>
+                  )}
                 </span>
-                <span>{formatDateTime(a.at, timeZone)}</span>
+                <span>{formatDateTime(a.createdAt, timeZone)}</span>
               </li>
             ))}
           </ul>

@@ -3,10 +3,10 @@ import Link from "next/link";
 import { CategoryBadge, StatusBadge } from "@/components/ui/badge";
 import { Menu } from "@/components/ui/menu";
 import { formatDate } from "@/lib/dates";
-import type { Content } from "@/lib/domain";
-import { Artwork } from "./artwork";
+import type { ContentSummary } from "@/lib/domain";
+import { Thumbnail } from "./thumbnail";
 
-export function ContentTable({ items, timeZone }: { items: Content[]; timeZone: string }) {
+export function ContentTable({ items, timeZone }: { items: ContentSummary[]; timeZone: string }) {
   return (
     <table className="w-full text-sm">
       <caption className="sr-only">Content items</caption>
@@ -34,7 +34,7 @@ export function ContentTable({ items, timeZone }: { items: Content[]; timeZone: 
           <tr key={c.id}>
             <td className="py-3 pr-3">
               <div className="flex items-center gap-3">
-                <Artwork media={c.media} className="h-14 w-21 shrink-0" />
+                <Thumbnail category={c.category} className="h-14 w-21 shrink-0" />
                 <div className="min-w-0">
                   <Link href={`/content/${c.id}`} className="font-semibold hover:underline">
                     {c.title}
