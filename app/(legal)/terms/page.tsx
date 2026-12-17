@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ContactEmail, FacebookNotice, LegalPage, Section, linkClass } from "@/components/legal/legal-page";
+import { ContactEmail, LegalPage, Section, linkClass } from "@/components/legal/legal-page";
 import { OPERATOR } from "@/lib/legal";
 
 export const metadata: Metadata = {
@@ -15,8 +15,6 @@ export default function TermsPage() {
       title="Terms of Service"
       intro={`These terms apply when you use AhaPuzzle Studio, operated by ${OPERATOR}. By using the app, you agree to them.`}
     >
-      <FacebookNotice />
-
       <Section title="What the app does">
         <p>
           AhaPuzzle Studio is a private tool for creating puzzles, approving them, and publishing them on a connected Facebook
@@ -35,7 +33,7 @@ export default function TermsPage() {
         <ul>
           <li>Connect only a Page that you are allowed to manage.</li>
           <li>
-            When you connect, you allow the app to publish the posts you approve and confirm, and to read their results. It
+            When you connect, you allow the app to publish the posts you approve and confirm. It
             uses Facebook Login and Meta&apos;s Graph API to do this.
           </li>
           <li>

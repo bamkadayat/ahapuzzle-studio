@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ContactEmail, FacebookNotice, LegalPage, Section, linkClass } from "@/components/legal/legal-page";
+import { ContactEmail, LegalPage, Section, linkClass } from "@/components/legal/legal-page";
 import { OPERATOR } from "@/lib/legal";
 
 export const metadata: Metadata = {
@@ -15,8 +15,6 @@ export default function PrivacyPage() {
       title="Privacy Policy"
       intro="AhaPuzzle Studio is a private tool for preparing puzzles and publishing them on the AhaPuzzle Facebook Page. This policy explains what information it uses, why, and how you can have it deleted."
     >
-      <FacebookNotice />
-
       <Section title="Who is responsible">
         <p>
           {OPERATOR}, operates AhaPuzzle Studio and decides how its data is used. Contact us at <ContactEmail />.
@@ -48,11 +46,10 @@ export default function PrivacyPage() {
           permissions, and nothing is shared until the administrator agrees. The app then uses Meta&apos;s Graph API to access:
         </p>
         <ul>
-          <li>the Facebook user ID and name of the person who connects</li>
+          <li>an ID for the person who connects, which Facebook creates for this app</li>
           <li>the names and IDs of the Pages they manage, and what they may do on each Page</li>
-          <li>an access token for that person, and a Page access token for the chosen Page</li>
+          <li>an access token for that person, deleted once a Page is chosen, and a Page access token for that Page</li>
           <li>the IDs and links of posts published through the app</li>
-          <li>totals for those posts, such as reach, views, reactions, comments and shares</li>
         </ul>
         <p>
           We never receive the Facebook password. We don&apos;t ask for private messages or friend lists.
@@ -62,8 +59,8 @@ export default function PrivacyPage() {
       <Section title="How we use and protect access tokens">
         <p>
           An access token lets the app act on a Page without the Facebook password. We use tokens only to publish what the
-          administrator has approved and confirmed, and for related Page tasks: listing the Pages to choose from, checking the
-          connection, and reading the results of published posts.
+          administrator has approved and confirmed, and for related Page tasks: listing the Pages to choose from and checking the
+          connection.
         </p>
         <ul>
           <li>Tokens are encrypted before they are stored in our database.</li>
@@ -74,7 +71,7 @@ export default function PrivacyPage() {
 
       <Section title="Why we use this information">
         <p>
-          We use it to run the app, publish the posts the administrator asks for, show their results, and protect the app
+          We use it to run the app, publish the posts the administrator asks for, and protect the app
           from misuse. We don&apos;t sell personal information or use it for advertising.
         </p>
       </Section>

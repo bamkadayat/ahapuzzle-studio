@@ -21,16 +21,6 @@ export function Section({ title, children }: { title: string; children: ReactNod
   );
 }
 
-/** Remove this once the Facebook connection is built and switched on. */
-export function FacebookNotice() {
-  return (
-    <p className="mt-6 rounded-xl bg-clay/25 p-4 text-sm font-medium">
-      The Facebook connection is still being built and isn&apos;t switched on. The app holds no Facebook data today. The
-      Facebook parts of this page describe how the connection will work.
-    </p>
-  );
-}
-
 export const linkClass = "font-semibold text-olive underline underline-offset-2 hover:text-forest";
 
 export function ContactEmail() {

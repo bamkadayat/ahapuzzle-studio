@@ -97,6 +97,22 @@ If you're locked out, run `pnpm admin:setup`. It removes the block.
 - An approval names the version on screen. If the text changed since, the approval is refused.
 - Editing approved content removes the approval.
 
+## Facebook
+
+Connecting never publishes anything. Publishing from the app is the next step.
+
+1. In the Meta app, add the value of `META_REDIRECT_URI` as a valid OAuth redirect URI.
+2. Set `META_APP_ID`, `META_APP_SECRET`, `META_REDIRECT_URI` and `TOKEN_ENCRYPTION_KEY` (see `.env.example`).
+3. Run `pnpm db:migrate`.
+4. Open Settings and select **Connect Facebook**.
+
+How it is protected:
+
+- Each login uses a random state that works once, for ten minutes, and only for the session that started it.
+- Tokens are encrypted with AES-256-GCM before they are stored. They are used only on the server.
+- The personal token is deleted when a Page is chosen. An unused one stops working in the app after an hour.
+- Disconnecting deletes the stored data and withdraws the permission at Facebook.
+
 ## Images
 
 Image files are in Cloudinary. The database holds only their link and details.

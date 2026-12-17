@@ -4,6 +4,7 @@ import { monthRange } from "@/lib/dates";
 import { DEFAULT_TIME_ZONE } from "@/lib/defaults";
 import { requireAdmin } from "@/server/auth/session";
 import * as queries from "@/server/content/queries";
+import * as facebook from "@/server/facebook/connection";
 import * as media from "@/server/media/queries";
 import { db } from "./db";
 
@@ -77,4 +78,14 @@ export async function listContentActivity(id: string) {
 
 export async function listActivityPage(page: number) {
   return queries.listActivityPage(await admin(), page);
+}
+
+export async function getFacebookStatus() {
+  return facebook.getStatus(await admin());
+}
+
+/** Null when Facebook can't be reached or the login took too long. */
+export async function listFacebookPages() {
+  const database = await admin();
+  return facebook.listPageChoices(database).catch(() => null);
 }
