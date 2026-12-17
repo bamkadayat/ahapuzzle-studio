@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_TIME_ZONE } from "@/lib/defaults";
 import { dayKey, formatTime, monthWeeks, parseMonth, shiftMonth } from "@/lib/dates";
 
 describe("time zones", () => {
@@ -12,6 +13,19 @@ describe("time zones", () => {
   it("follows daylight saving time", () => {
     expect(formatTime(new Date("2026-01-15T12:00:00Z"), "Europe/Oslo")).toMatch(/^1:00/);
     expect(formatTime(new Date("2026-07-15T12:00:00Z"), "Europe/Oslo")).toMatch(/^2:00/);
+  });
+
+  it("changes at the exact moment Oslo does", () => {
+    // Clocks go forward on 28 March 2027 and back on 31 October 2027, both at 01:00 UTC.
+    const at = (iso: string) => formatTime(new Date(iso), DEFAULT_TIME_ZONE);
+    expect([at("2027-03-28T00:59:00Z"), at("2027-03-28T01:00:00Z")]).toEqual([
+      expect.stringMatching(/^1:59.AM$/),
+      expect.stringMatching(/^3:00.AM$/),
+    ]);
+    expect([at("2027-10-31T00:59:00Z"), at("2027-10-31T01:00:00Z")]).toEqual([
+      expect.stringMatching(/^2:59.AM$/),
+      expect.stringMatching(/^2:00.AM$/),
+    ]);
   });
 });
 

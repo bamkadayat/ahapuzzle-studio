@@ -1,6 +1,7 @@
 import "server-only";
 import { connection } from "next/server";
 import { cache } from "react";
+import { DEFAULT_TIME_ZONE } from "@/lib/defaults";
 import type { Activity, Category, Content, MediaAsset, Status } from "@/lib/domain";
 import { requireAdmin } from "@/server/auth/session";
 import { buildSampleData } from "./sample";
@@ -20,10 +21,10 @@ export async function getNow(): Promise<Date> {
   return (await load()).now;
 }
 
-/** The zone stays UTC, and is labelled as such, until it is set in Settings. */
+/** The zone for every date on screen. Dates are stored in UTC. */
 export async function getTimeZone(): Promise<string> {
   await requireAdmin();
-  return "UTC";
+  return DEFAULT_TIME_ZONE;
 }
 
 export type ContentFilter = { q?: string; category?: Category; status?: Status };
