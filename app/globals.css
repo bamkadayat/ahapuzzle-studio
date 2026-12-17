@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+/*
+ * Only the five official brand colours exist here. Tailwind's default palette
+ * is removed, so an off-brand class such as `bg-red-500` produces no CSS.
+ * Use opacity tints (`bg-olive/15`) for softer surfaces.
+ *
+ * Contrast on Cornsilk: Black Forest 12.24, Olive Leaf 5.40, Copperwood 3.76,
+ * Sunlit Clay 2.14. Use only the first two for normal-size text.
+ */
+@theme {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-olive: #606c38;
+  --color-forest: #283618;
+  --color-cornsilk: #fefae0;
+  --color-clay: #dda15e;
+  --color-copper: #bc6c25;
+}
+
+@theme inline {
+  --font-sans: var(--font-figtree), system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-cornsilk text-forest;
+  }
+  * {
+    @apply border-forest/15;
+  }
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-olive;
+  }
+  .on-dark :focus-visible {
+    @apply outline-cornsilk;
+  }
+  ::placeholder {
+    @apply text-forest/70;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
