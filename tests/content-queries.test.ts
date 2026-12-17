@@ -88,6 +88,8 @@ describe("content library", () => {
     await q.listRecent(t.prisma, 5);
     await q.listForReview(t.prisma);
     await q.listActivity(t.prisma, 5);
+    await q.listActivityPage(t.prisma, 2);
+    await q.listContentActivity(t.prisma, "c1");
     await q.listUpcoming(t.prisma, 5);
     await q.listEvents(t.prisma, monthRange("2026-12", OSLO));
     await q.listPublished(t.prisma);

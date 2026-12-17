@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { LIMITS, MAX_OPTIONS } from "@/lib/content-limits";
+import { APPROVAL_STEPS } from "@/lib/workflow";
 import { CATEGORIES, DIFFICULTIES, PUZZLE_TYPES } from "@/lib/domain";
 
 const text = (max: number) => z.string().trim().max(max, `Use ${max} characters or fewer.`);
@@ -57,4 +58,5 @@ const Id = z.string().min(1).max(64);
 
 export const CreateRequest = z.object({ status: z.enum(["IDEA", "DRAFT"]), content: ContentInput });
 export const DeleteRequest = z.object({ id: Id });
+export const StepRequest = z.object({ id: Id, version: z.coerce.date(), to: z.enum(APPROVAL_STEPS) });
 export const UpdateRequest = z.object({ id: Id, version: z.coerce.date(), content: ContentInput });
