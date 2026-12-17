@@ -18,7 +18,7 @@ export const MAX_FAILURES_TOTAL = 100;
 export const SESSION_LENGTH = 12 * HOUR;
 export const REMEMBERED_SESSION_LENGTH = 30 * DAY;
 
-const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 // Checked when the email is unknown, so both failures take equally long.
 let decoy: Promise<string> | undefined;
