@@ -2,7 +2,7 @@
  * Shown on the public legal pages. Use an inbox that someone reads: people
  * send data deletion requests to it.
  */
-export const CONTACT_EMAIL: string = "";
+export const CONTACT_EMAIL = "bamkadayat@gmail.com";
 
 export const OPERATOR = "AhaPuzzle, based in Norway";
 
