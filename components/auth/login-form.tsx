@@ -1,34 +1,44 @@
 "use client";
 
-import { Eye, EyeOff, Info, LockKeyhole, Mail } from "lucide-react";
-import Link from "next/link";
-import { useState } from "react";
+import { Eye, EyeOff, Info, LockKeyhole, Mail, TriangleAlert } from "lucide-react";
+import { useActionState, useState } from "react";
 import { buttonClass } from "@/components/ui/button";
 import { inputClass, labelClass } from "@/components/ui/field";
+import { signInAction } from "@/server/auth/actions";
 
 const ICON = "pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2";
 
-/** Layout only. Real sign-in arrives in Phase 3, so nothing typed here is sent. */
 export function LoginForm() {
+  const [state, action, pending] = useActionState(signInAction, {});
   const [visible, setVisible] = useState(false);
-  const [message, setMessage] = useState<"none" | "preview" | "forgot">("none");
+  const [showHelp, setShowHelp] = useState(false);
 
   return (
-    <form
-      method="post"
-      onSubmit={(e) => {
-        e.preventDefault();
-        setMessage("preview");
-      }}
-      className="mt-8 grid gap-5"
-    >
+    <form action={action} className="mt-8 grid gap-5">
+      <div role="alert">
+        {state.error && !pending && (
+          <p className="flex gap-2 rounded-xl border border-copper p-3 text-sm font-semibold">
+            <TriangleAlert aria-hidden className="size-5 shrink-0" />
+            {state.error}
+          </p>
+        )}
+      </div>
       <div>
         <label htmlFor="email" className={labelClass}>
           Email
         </label>
         <div className="relative">
           <Mail aria-hidden className={ICON} />
-          <input id="email" type="email" autoComplete="username" required className={`${inputClass} min-h-13 pl-12!`} />
+          <input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="username"
+            required
+            maxLength={254}
+            defaultValue={state.email}
+            className={`${inputClass} min-h-13 pl-12!`}
+          />
         </div>
       </div>
       <div>
@@ -39,9 +49,11 @@ export function LoginForm() {
           <LockKeyhole aria-hidden className={ICON} />
           <input
             id="password"
+            name="password"
             type={visible ? "text" : "password"}
             autoComplete="current-password"
             required
+            maxLength={200}
             className={`${inputClass} min-h-13 px-12!`}
           />
           <button
@@ -56,33 +68,29 @@ export function LoginForm() {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
         <label className="flex min-h-11 cursor-pointer items-center gap-3">
-          <input type="checkbox" className="check" />
+          <input type="checkbox" name="remember" className="check" />
           Remember me
         </label>
-        <button type="button" onClick={() => setMessage("forgot")} className="min-h-11 rounded-lg font-semibold text-olive hover:underline">
+        <button
+          type="button"
+          aria-expanded={showHelp}
+          onClick={() => setShowHelp((v) => !v)}
+          className="min-h-11 rounded-lg font-semibold text-olive hover:underline"
+        >
           Forgot password?
         </button>
       </div>
-      <button type="submit" className={`${buttonClass()} min-h-13 text-base!`}>
-        Sign in
+      {showHelp && (
+        <p className="flex gap-2 rounded-xl bg-clay/30 p-3 text-sm font-medium">
+          <Info aria-hidden className="size-5 shrink-0" />
+          <span>
+            Run <code className="font-bold">pnpm admin:setup</code> in the project folder to set a new password.
+          </span>
+        </p>
+      )}
+      <button type="submit" disabled={pending} className={`${buttonClass()} min-h-13 text-base!`}>
+        {pending ? "Signing in…" : "Sign in"}
       </button>
-      <div role="status">
-        {message !== "none" && (
-          <div className="flex gap-2 rounded-xl bg-clay/30 p-3 text-sm font-medium">
-            <Info aria-hidden className="size-5 shrink-0" />
-            {message === "preview" ? (
-              <p>
-                Sign-in isn&apos;t connected yet, and nothing was sent.{" "}
-                <Link href="/" className="font-semibold underline">
-                  Open the preview
-                </Link>
-              </p>
-            ) : (
-              <p>Password reset isn&apos;t available yet. It arrives together with sign-in.</p>
-            )}
-          </div>
-        )}
-      </div>
     </form>
   );
 }

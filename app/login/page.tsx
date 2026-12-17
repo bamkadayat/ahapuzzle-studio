@@ -1,9 +1,25 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { LoginArt } from "@/components/auth/login-art";
 import { LoginForm } from "@/components/auth/login-form";
 import { LogoMark } from "@/components/shell/logo";
+import { getAdmin } from "@/server/auth/session";
 
 export const metadata: Metadata = { title: "Sign in" };
+
+/** Sends someone who is already signed in to the dashboard. */
+async function SkipIfSignedIn() {
+  let admin = null;
+  try {
+    admin = await getAdmin();
+  } catch {
+    // The database is unreachable. The form still shows, and explains this on submit.
+    return null;
+  }
+  if (admin) redirect("/");
+  return null;
+}
 
 export default function LoginPage() {
   return (
@@ -33,6 +49,9 @@ export default function LoginPage() {
           <h1 className="text-center text-3xl font-extrabold tracking-tight sm:text-4xl">Welcome back</h1>
           <p className="mt-2 text-center text-lg">Sign in to your AhaPuzzle Studio</p>
           <LoginForm />
+          <Suspense>
+            <SkipIfSignedIn />
+          </Suspense>
         </section>
       </div>
     </main>
