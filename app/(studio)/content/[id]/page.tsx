@@ -2,17 +2,18 @@ import { Copy, Pencil } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { DeleteButton } from "@/components/content/delete-button";
 import { StatusActions } from "@/components/content/status-actions";
-import { Thumbnail } from "@/components/content/thumbnail";
+import { LargeImage } from "@/components/content/thumbnail";
 import { WorkflowSteps } from "@/components/content/workflow-steps";
 import { CategoryBadge, StatusBadge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DeleteButton } from "@/components/ui/delete-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatDateTime } from "@/lib/dates";
 import { DIFFICULTY_LABEL, PUZZLE_TYPE_LABEL } from "@/lib/domain";
 import { DELETABLE, editRule } from "@/lib/workflow";
+import { deleteContentAction } from "@/server/content/actions";
 import { getContent, getTimeZone } from "@/server/data/content";
 
 export async function generateMetadata({ params }: PageProps<"/content/[id]">): Promise<Metadata> {
@@ -41,7 +42,9 @@ export default async function ContentDetailPage({ params }: PageProps<"/content/
         <Link href={`/content/new?from=${content.id}`} className={buttonClass("secondary")}>
           <Copy aria-hidden className="size-4" /> Duplicate
         </Link>
-        {DELETABLE.includes(content.status) && <DeleteButton id={content.id} title={content.title} />}
+        {DELETABLE.includes(content.status) && (
+          <DeleteButton id={content.id} title={content.title} noun="content" action={deleteContentAction} goTo="/content" />
+        )}
       </PageHeader>
 
       <Card title="Status" action={<StatusBadge status={content.status} />}>
@@ -84,8 +87,10 @@ export default async function ContentDetailPage({ params }: PageProps<"/content/
         </div>
         <div className="grid gap-5">
           <Card title="Image">
-            <Thumbnail category={content.category} className="aspect-3/2 w-full" />
-            <p className="mt-3 text-sm">No image yet. You can add images in the next phase.</p>
+            <LargeImage category={content.category} image={content.image} title={content.title} />
+            <p className="mt-3 text-sm wrap-anywhere">
+              {content.image ? content.image.fileName : "No image yet. Select Edit to add one."}
+            </p>
           </Card>
           <Card title={`Dates (${timeZone})`}>
             <dl className="space-y-2 text-sm">

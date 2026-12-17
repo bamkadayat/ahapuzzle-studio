@@ -1,4 +1,5 @@
 /** Shared vocabulary for content. Safe to import from client components. */
+import type { ImageRef } from "./images";
 
 export const STATUSES = [
   "IDEA",
@@ -77,6 +78,7 @@ export type ContentSummary = {
   category: Category;
   status: Status;
   updatedAt: Date;
+  image: ImageRef | null;
 };
 
 export type Content = ContentSummary & {

@@ -7,6 +7,8 @@ import { useId, useLayoutEffect, useRef, useState, useTransition, type ReactNode
 import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { inputClass, labelClass } from "@/components/ui/field";
+import { ImagePicker } from "@/components/media/image-picker";
+import type { ImageRef } from "@/lib/images";
 import { LIMITS, MAX_OPTIONS, MIN_OPTIONS } from "@/lib/content-limits";
 import {
   CATEGORIES,
@@ -19,14 +21,14 @@ import {
   type ContentOption,
 } from "@/lib/domain";
 import { createContentAction, updateContentAction, type SaveResult } from "@/server/content/actions";
-import { Thumbnail } from "./thumbnail";
+import { LargeImage } from "./thumbnail";
 
 type Draft = Pick<
   Content,
-  "title" | "category" | "type" | "question" | "answer" | "explanation" | "difficulty" | "caption" | "hashtags" | "options"
+  "title" | "category" | "type" | "question" | "answer" | "explanation" | "difficulty" | "caption" | "hashtags" | "options" | "image"
 >;
 
-function toDraft(source?: Content, copy = false): Draft {
+function toDraft(source?: Content, copy = false, image: ImageRef | null = null): Draft {
   return {
     title: source ? (copy ? `${source.title.slice(0, LIMITS.title - 7)} (copy)` : source.title) : "",
     category: source?.category ?? "VISUAL",
@@ -38,6 +40,7 @@ function toDraft(source?: Content, copy = false): Draft {
     caption: source?.caption ?? "",
     hashtags: source?.hashtags ?? "#AhaPuzzle",
     options: padOptions(source?.options ?? []),
+    image: source?.image ?? image,
   };
 }
 
@@ -76,13 +79,18 @@ function Field({ label, error, children }: { label: string; error?: string; chil
 export function ContentEditor({
   source,
   copy = false,
+  image,
+  choices,
   cancelHref,
 }: {
   source?: Content;
   copy?: boolean;
+  /** Chosen in the library for a new item. */
+  image?: ImageRef | null;
+  choices: ImageRef[];
   cancelHref: string;
 }) {
-  const [draft, setDraft] = useState(() => toDraft(source, copy));
+  const [draft, setDraft] = useState(() => toDraft(source, copy, image));
   const [problem, setProblem] = useState<Extract<SaveResult, { ok: false }> | null>(null);
   const [saving, startSaving] = useTransition();
   const saved = useRef(false);
@@ -96,19 +104,21 @@ export function ContentEditor({
     () => () => {
       if (!saved.current) return;
       saved.current = false;
-      setDraft(toDraft(source, copy));
+      setDraft(toDraft(source, copy, image));
     },
-    [source, copy],
+    [source, copy, image],
   );
 
   function save(status: "IDEA" | "DRAFT") {
     setProblem(null);
+    const { image: chosen, ...fields } = draft;
+    const content = { ...fields, imageId: chosen?.id ?? null };
     startSaving(async () => {
       let result: SaveResult;
       try {
         result = isNew
-          ? await createContentAction({ status, content: draft })
-          : await updateContentAction({ id: source.id, version: source.updatedAt, content: draft });
+          ? await createContentAction({ status, content })
+          : await updateContentAction({ id: source.id, version: source.updatedAt, content });
       } catch {
         result = { ok: false, error: "We couldn't reach the server. Check your connection, then try again." };
       }
@@ -235,6 +245,9 @@ export function ContentEditor({
             <Field label="Explanation" error={problem?.fields?.explanation}>{(control) => <textarea {...control} rows={3} {...text("explanation")} />}</Field>
           </div>
         </Card>
+        <Card title="Image">
+          <ImagePicker choices={choices} value={draft.image} onChange={(chosen) => set("image", chosen)} error={problem?.fields?.imageId} />
+        </Card>
         <Card title="Post">
           <div className="grid gap-4">
             <Field label="Caption" error={problem?.fields?.caption}>{(control) => <textarea {...control} rows={5} {...text("caption")} />}</Field>
@@ -245,7 +258,7 @@ export function ContentEditor({
 
       <div className="grid gap-5 xl:sticky xl:top-24">
         <Card title="Post preview">
-          <Thumbnail category={draft.category} className="aspect-3/2 w-full" />
+          <LargeImage category={draft.category} image={draft.image} title={draft.title || "this post"} />
           <p className="mt-4 text-sm wrap-anywhere whitespace-pre-line">{draft.caption || "Your caption will appear here."}</p>
           <p className="mt-2 text-sm font-semibold wrap-anywhere text-olive">{draft.hashtags}</p>
         </Card>

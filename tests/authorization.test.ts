@@ -13,7 +13,7 @@ vi.mock("@/server/auth/session", () => ({
 }));
 
 const reads = await import("@/server/data/content");
-const actions = await import("@/server/content/actions");
+const actions = { ...(await import("@/server/content/actions")), ...(await import("@/server/media/actions")) };
 
 beforeEach(() => touched.mockClear());
 
@@ -25,7 +25,7 @@ describe("without a login", () => {
   });
 
   it.each(Object.entries(actions))("%s changes nothing", async (_name, action) => {
-    expect(await action({ anything: true })).toMatchObject({ ok: false, error: expect.stringContaining("signed out") });
+    expect(await (action as (request: unknown) => Promise<object>)({ anything: true })).toMatchObject({ ok: false, error: expect.stringContaining("signed out") });
     expect(touched).not.toHaveBeenCalled();
   });
 });

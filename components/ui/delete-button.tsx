@@ -4,9 +4,25 @@ import { TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { buttonClass } from "@/components/ui/button";
-import { deleteContentAction, type SaveResult } from "@/server/content/actions";
 
-export function DeleteButton({ id, title }: { id: string; title: string }) {
+type Result = { ok: true } | { ok: false; error: string };
+
+/** Asks first, then runs a server action with the item's id. */
+export function DeleteButton({
+  id,
+  title,
+  noun,
+  action,
+  goTo,
+}: {
+  id: string;
+  title: string;
+  /** What is deleted, as in "Delete content". */
+  noun: string;
+  action: (request: { id: string }) => Promise<Result>;
+  /** Where to go afterwards, when the current page is about the deleted item. */
+  goTo?: string;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const router = useRouter();
@@ -22,15 +38,15 @@ export function DeleteButton({ id, title }: { id: string; title: string }) {
   function confirm() {
     setError("");
     startDeleting(async () => {
-      let result: SaveResult;
+      let result: Result;
       try {
-        result = await deleteContentAction({ id });
+        result = await action({ id });
       } catch {
         result = { ok: false, error: "We couldn't reach the server. Check your connection, then try again." };
       }
+      if (!result.ok) return setError(result.error);
       // Replaced, so the back button doesn't lead to the deleted page.
-      if (result.ok) router.replace("/content");
-      else setError(result.error);
+      if (goTo) router.replace(goTo);
     });
   }
 
@@ -39,6 +55,7 @@ export function DeleteButton({ id, title }: { id: string; title: string }) {
       <button
         type="button"
         className={buttonClass("secondary")}
+        aria-label={goTo ? undefined : `Delete ${title}`}
         onClick={() => {
           setError("");
           ref.current?.showModal();
@@ -68,7 +85,7 @@ export function DeleteButton({ id, title }: { id: string; title: string }) {
             Cancel
           </button>
           <button type="button" disabled={deleting} className={buttonClass()} onClick={confirm}>
-            {deleting ? "Deleting…" : "Delete content"}
+            {deleting ? "Deleting…" : `Delete ${noun}`}
           </button>
         </div>
       </dialog>

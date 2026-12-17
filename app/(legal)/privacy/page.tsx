@@ -29,7 +29,7 @@ export default function PrivacyPage() {
         <ul>
           <li>The administrator&apos;s email address, and a hash of the password. We don&apos;t store the password itself.</li>
           <li>A sign-in cookie, and a hash of it in our database. The app needs this cookie to work.</li>
-          <li>The puzzles, captions and settings saved in the app, and a log of changes to them.</li>
+          <li>The puzzles, captions, images and settings saved in the app, and a log of changes to them.</li>
         </ul>
         <h3 className="pt-2 font-bold">Visitors</h3>
         <ul>
@@ -86,6 +86,10 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Turso</strong> hosts the database. It is located in Ireland.
+          </li>
+          <li>
+            <strong>Cloudinary</strong> stores the images uploaded in the app. Anyone who has an image&apos;s link can open
+            it.
           </li>
           <li>
             <strong>Meta</strong> receives the posts we publish and handles Facebook Login under{" "}

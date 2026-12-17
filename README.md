@@ -2,7 +2,7 @@
 
 Private content studio for AhaPuzzle: plan, review, schedule and track puzzles and quizzes.
 
-**Status:** Phase 4 of 9 is done. Login works, and content can be created, edited, duplicated and deleted. Images, approval, scheduling and analytics are still previews.
+**Status:** Phase 5 of 9 is done. Login works. Content can be created, edited, duplicated and deleted, with images. Approval, scheduling and analytics are still previews.
 
 ## Run it locally
 
@@ -25,6 +25,7 @@ Copy `.env.example` to `.env.local` and fill in the values. `.env.local` is igno
 | Name | Value |
 | --- | --- |
 | `TURSO_DATABASE_URL` | Your database URL, starting with `libsql://` |
+| `CLOUDINARY_URL` | Image storage, from your Cloudinary settings. It contains a secret. |
 | `CLIENT_IP_HEADER` | The header your host uses for the visitor's address. See `.env.example`. |
 | `TURSO_AUTH_TOKEN` | A **database token**, created on the database's own page. An account API token doesn't work. |
 
@@ -88,6 +89,17 @@ If you're locked out, run `pnpm admin:setup`. It removes the block.
 - Editing approved content returns it to Draft. Scheduled and published content can't be edited or deleted.
 - Deleting can't be undone. The activity log keeps the title.
 - A change and its activity record are saved together, or not at all.
+
+## Images
+
+Image files are in Cloudinary. The database holds only their link and details.
+
+- The browser sends a file straight to Cloudinary, because Netlify limits uploads to about 4.5 MB. The server signs each upload first. The signature allows one image, under a name the server picked.
+- `CLOUDINARY_URL` holds the API secret and stays on the server. The browser sees only the API key, which can't do anything without a signature.
+- After an upload, the server asks Cloudinary what was stored instead of trusting the browser.
+- Anyone with an image's link can open it, also before it is published. The names are long and random, so links can't be guessed.
+- Images are saved again on arrival, at most 4096 pixels wide or high. This removes hidden details, such as where a photo was taken.
+- An image that content uses can't be deleted.
 
 ## Checks
 

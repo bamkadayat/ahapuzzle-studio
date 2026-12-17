@@ -10,7 +10,7 @@ import { inputClass, labelClass } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { CATEGORIES, CATEGORY_LABEL, STATUSES, STATUS_LABEL, oneOf } from "@/lib/domain";
-import { MAX_PAGE } from "@/server/content/queries";
+import { pageNumber } from "@/lib/paging";
 import { getTimeZone, listContent } from "@/server/data/content";
 
 export const metadata: Metadata = { title: "Content" };
@@ -20,8 +20,7 @@ export default async function ContentPage({ searchParams }: PageProps<"/content"
   const q = typeof params.q === "string" ? params.q.slice(0, 100) : "";
   const category = oneOf(CATEGORIES, params.category);
   const status = oneOf(STATUSES, params.status);
-  const requested = Number(params.page);
-  const page = Number.isInteger(requested) && requested >= 1 && requested <= MAX_PAGE ? requested : 1;
+  const page = pageNumber(params.page);
   const [{ items, total, pages }, timeZone] = await Promise.all([
     listContent({ q, category, status }, page),
     getTimeZone(),

@@ -7,16 +7,24 @@ import type {
   PublishedPost,
   Status,
 } from "@/lib/domain";
+import type { ImageRef } from "@/lib/images";
 import type { Prisma, PrismaClient } from "@/server/generated/prisma/client";
+import { IMAGE_REF } from "@/server/media/queries";
 
 /**
  * Database reads. Each one selects only the columns a page shows and has a
  * limit. `server/data/content.ts` adds the login check; pages use that file.
  */
 export const PAGE_SIZE = 20;
-export const MAX_PAGE = 10_000;
 
-const SUMMARY = { id: true, title: true, category: true, status: true, updatedAt: true } as const;
+/** The puzzle image. There is at most one per item. */
+const IMAGE = { where: { role: "PUZZLE" }, select: { media: { select: IMAGE_REF } } } satisfies Prisma.Content$mediaArgs;
+const SUMMARY = { id: true, title: true, category: true, status: true, updatedAt: true, media: IMAGE } as const;
+
+function withImage<T extends { media: { media: ImageRef }[] }>({ media, ...row }: T) {
+  return { ...row, image: media[0]?.media ?? null };
+}
+
 // The id breaks ties, so an item can't appear on two pages.
 const NEWEST = [{ updatedAt: "desc" }, { id: "desc" }] satisfies Prisma.ContentOrderByWithRelationInput[];
 
@@ -34,28 +42,30 @@ export async function listContent(db: PrismaClient, filter: ContentFilter, page 
     db.content.findMany({ where, select: SUMMARY, orderBy: NEWEST, take: PAGE_SIZE, skip: (page - 1) * PAGE_SIZE }),
     db.content.count({ where }),
   ]);
-  return { items, total, page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
+  return { items: items.map(withImage), total, page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
 }
 
-export function getContent(db: PrismaClient, id: string): Promise<Content | null> {
-  return db.content.findUnique({
+export async function getContent(db: PrismaClient, id: string): Promise<Content | null> {
+  const row = await db.content.findUnique({
     where: { id },
-    include: { options: { select: { text: true, isCorrect: true }, orderBy: { position: "asc" } } },
+    include: { media: IMAGE, options: { select: { text: true, isCorrect: true }, orderBy: { position: "asc" } } },
   });
+  return row && withImage(row);
 }
 
 export type ReviewItem = Pick<
   Content,
-  "id" | "title" | "category" | "status" | "question" | "answer" | "caption" | "hashtags"
+  "id" | "title" | "category" | "status" | "image" | "question" | "answer" | "caption" | "hashtags"
 >;
 
-export function listForReview(db: PrismaClient): Promise<ReviewItem[]> {
-  return db.content.findMany({
+export async function listForReview(db: PrismaClient): Promise<ReviewItem[]> {
+  const rows = await db.content.findMany({
     where: { status: "READY_FOR_REVIEW" },
-    select: { id: true, title: true, category: true, status: true, question: true, answer: true, caption: true, hashtags: true },
+    select: { id: true, title: true, category: true, status: true, question: true, answer: true, caption: true, hashtags: true, media: IMAGE },
     orderBy: { updatedAt: "asc" },
     take: PAGE_SIZE,
   });
+  return rows.map(withImage);
 }
 
 export type Counts = { byStatus: Partial<Record<Status, number>>; byCategory: Partial<Record<Category, number>> };
@@ -71,8 +81,8 @@ export async function countContent(db: PrismaClient): Promise<Counts> {
   };
 }
 
-export function listRecent(db: PrismaClient, take: number): Promise<ContentSummary[]> {
-  return db.content.findMany({ select: SUMMARY, orderBy: NEWEST, take });
+export async function listRecent(db: PrismaClient, take: number): Promise<ContentSummary[]> {
+  return (await db.content.findMany({ select: SUMMARY, orderBy: NEWEST, take })).map(withImage);
 }
 
 export function listActivity(db: PrismaClient, take: number): Promise<Activity[]> {
