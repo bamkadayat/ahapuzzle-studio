@@ -3,7 +3,7 @@ import {
   CalendarDays,
   ChartColumn,
   CircleCheck,
-  CirclePlus,
+  Download,
   Eye,
   File,
   ImageUp,
@@ -99,8 +99,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
           ) : (
             <p className="text-sm">
               Nothing here yet.{" "}
-              <Link href="/content/new" className="font-semibold text-olive underline">
-                Create your first puzzle
+              <Link href="/content/import" className="font-semibold text-olive underline">
+                Import your first puzzle from ChatGPT
               </Link>
             </p>
           )}
@@ -120,7 +120,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         <Card title="Quick actions">
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              { label: "Create content", href: "/content/new", icon: CirclePlus, style: "bg-olive text-cornsilk hover:bg-forest" },
+              { label: "Import from ChatGPT", href: "/content/import", icon: Download, style: "bg-olive text-cornsilk hover:bg-forest" },
               { label: "Upload image", href: "/images", icon: ImageUp, style: "bg-clay/35 hover:bg-clay/50" },
               { label: "Schedule post", href: "/content?status=APPROVED", icon: CalendarDays, style: "bg-olive/20 hover:bg-olive/30" },
               { label: "View analytics", href: "/analytics", icon: ChartColumn, style: "bg-clay/20 hover:bg-clay/35" },

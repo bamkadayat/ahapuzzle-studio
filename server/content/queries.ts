@@ -4,6 +4,7 @@ import type {
   Category,
   Content,
   ContentSummary,
+  Language,
   PublishedPost,
   Status,
 } from "@/lib/domain";
@@ -20,7 +21,13 @@ export const PAGE_SIZE = 20;
 /** The puzzle image. There is at most one per item. */
 const IMAGE = { where: { role: "PUZZLE" }, select: { media: { select: IMAGE_REF } } } satisfies Prisma.Content$mediaArgs;
 const OPTIONS = { select: { text: true, isCorrect: true }, orderBy: { position: "asc" } } as const;
-const SUMMARY = { id: true, title: true, category: true, status: true, updatedAt: true, media: IMAGE } as const;
+const SCRIPT = {
+  select: {
+    hook: true,
+    scenes: { select: { narration: true, onScreenText: true, visual: true, seconds: true }, orderBy: { position: "asc" } },
+  },
+} as const;
+const SUMMARY = { id: true, title: true, category: true, format: true, language: true, status: true, updatedAt: true, media: IMAGE } as const;
 
 function withImage<T extends { media: { media: ImageRef }[] }>({ media, ...row }: T) {
   return { ...row, image: media[0]?.media ?? null };
@@ -29,7 +36,7 @@ function withImage<T extends { media: { media: ImageRef }[] }>({ media, ...row }
 // The id breaks ties, so an item can't appear on two pages.
 const NEWEST = [{ updatedAt: "desc" }, { id: "desc" }] satisfies Prisma.ContentOrderByWithRelationInput[];
 
-export type ContentFilter = { q?: string; category?: Category; status?: Status };
+export type ContentFilter = { q?: string; category?: Category; status?: Status; language?: Language };
 export type ContentPage = { items: ContentSummary[]; total: number; page: number; pages: number };
 
 export async function listContent(db: PrismaClient, filter: ContentFilter, page = 1): Promise<ContentPage> {
@@ -37,6 +44,7 @@ export async function listContent(db: PrismaClient, filter: ContentFilter, page 
   const where: Prisma.ContentWhereInput = {
     category: filter.category,
     status: filter.status,
+    language: filter.language,
     OR: q ? [{ title: { contains: q } }, { question: { contains: q } }, { hashtags: { contains: q } }] : undefined,
   };
   const [items, total] = await Promise.all([
@@ -49,14 +57,20 @@ export async function listContent(db: PrismaClient, filter: ContentFilter, page 
 export async function getContent(db: PrismaClient, id: string): Promise<Content | null> {
   const row = await db.content.findUnique({
     where: { id },
-    include: { media: IMAGE, options: OPTIONS },
+    include: { media: IMAGE, options: OPTIONS, script: SCRIPT },
   });
   return row && withImage(row);
 }
 
+/** What ChatGPT sent, before any edits. Null for content made here. */
+export async function getOriginal(db: PrismaClient, contentId: string): Promise<string | null> {
+  const row = await db.contentImport.findUnique({ where: { contentId }, select: { original: true } });
+  return row && JSON.stringify(JSON.parse(row.original), null, 2);
+}
+
 export type ReviewItem = Pick<
   Content,
-  "id" | "title" | "category" | "status" | "updatedAt" | "type" | "image" | "question" | "options" | "answer" | "caption" | "hashtags"
+  "id" | "title" | "category" | "format" | "language" | "script" | "status" | "updatedAt" | "type" | "image" | "question" | "options" | "answer" | "caption" | "hashtags"
 >;
 
 /** The ones waiting longest come first. */
@@ -65,7 +79,7 @@ export async function listForReview(db: PrismaClient): Promise<{ items: ReviewIt
   const [rows, total] = await Promise.all([
     db.content.findMany({
       where,
-      select: { ...SUMMARY, type: true, question: true, answer: true, caption: true, hashtags: true, options: OPTIONS },
+      select: { ...SUMMARY, type: true, question: true, answer: true, caption: true, hashtags: true, options: OPTIONS, script: SCRIPT },
       orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
       take: PAGE_SIZE,
     }),

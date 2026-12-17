@@ -32,6 +32,10 @@ export async function listContent(filter: queries.ContentFilter, page: number) {
 /** Cached per request, because a page and its title both need it. */
 export const getContent = cache(async (id: string) => queries.getContent(await admin(), id));
 
+export async function getOriginal(id: string) {
+  return queries.getOriginal(await admin(), id);
+}
+
 export async function listForReview() {
   return queries.listForReview(await admin());
 }

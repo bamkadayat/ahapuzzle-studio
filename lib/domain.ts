@@ -11,6 +11,9 @@ export const STATUSES = [
 ] as const;
 export type Status = (typeof STATUSES)[number];
 
+/** The steps of the main workflow. Ideas from before the ChatGPT import still work, but aren't offered. */
+export const WORKFLOW_STATUSES = STATUSES.filter((s) => s !== "IDEA");
+
 export const STATUS_LABEL: Record<Status, string> = {
   IDEA: "Idea",
   DRAFT: "Draft",
@@ -79,11 +82,17 @@ export type Metrics = {
 
 export type ContentOption = { text: string; isCorrect: boolean };
 
+/** `seconds` is null when the length isn't decided. */
+export type ReelScene = { narration: string; onScreenText: string; visual: string; seconds: number | null };
+export type ReelScript = { hook: string; scenes: ReelScene[] };
+
 /** One line in a list. Lists never load the long text fields. */
 export type ContentSummary = {
   id: string;
   title: string;
   category: Category;
+  format: Format;
+  language: Language;
   status: Status;
   updatedAt: Date;
   image: ImageRef | null;
@@ -96,6 +105,8 @@ export type Content = ContentSummary & {
   explanation: string;
   difficulty: Difficulty;
   options: ContentOption[];
+  /** Only for a reel. */
+  script: ReelScript | null;
   caption: string;
   /** Space-separated, each starting with "#". */
   hashtags: string;

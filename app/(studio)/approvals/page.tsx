@@ -3,9 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { StatusActions } from "@/components/content/status-actions";
 import { LargeImage } from "@/components/content/thumbnail";
+import { ScriptView } from "@/components/content/script-view";
 import { CategoryBadge, StatusBadge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { FORMAT_LABEL, LANGUAGE_LABEL } from "@/lib/domain";
 import { getTimeZone, listForReview } from "@/server/data/content";
 
 export const metadata: Metadata = { title: "Approvals" };
@@ -29,6 +31,9 @@ export default async function ApprovalsPage() {
                 <div className="flex flex-wrap gap-2">
                   <StatusBadge status={c.status} />
                   <CategoryBadge category={c.category} />
+                  <span className="text-sm">
+                    {LANGUAGE_LABEL[c.language]} · {FORMAT_LABEL[c.format]}
+                  </span>
                 </div>
                 <h2 className="mt-3 text-xl font-bold">
                   <Link href={`/content/${c.id}`} className="hover:underline">
@@ -55,6 +60,14 @@ export default async function ApprovalsPage() {
                     <dd className="whitespace-pre-line">{c.caption || "Not written yet"}</dd>
                     <dd className="mt-1 font-semibold text-olive">{c.hashtags}</dd>
                   </div>
+                  {c.script && (
+                    <div className="lg:col-span-2">
+                      <dt className="mb-1 font-semibold">Script</dt>
+                      <dd>
+                        <ScriptView script={c.script} />
+                      </dd>
+                    </div>
+                  )}
                 </dl>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <StatusActions content={c} timeZone={timeZone} />

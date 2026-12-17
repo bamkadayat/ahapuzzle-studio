@@ -3,7 +3,7 @@ import Link from "next/link";
 import { CategoryBadge, StatusBadge } from "@/components/ui/badge";
 import { Menu } from "@/components/ui/menu";
 import { formatDate } from "@/lib/dates";
-import type { ContentSummary } from "@/lib/domain";
+import { FORMAT_LABEL, LANGUAGE_LABEL, type ContentSummary } from "@/lib/domain";
 import { Thumbnail } from "./thumbnail";
 
 export function ContentTable({ items, timeZone }: { items: ContentSummary[]; timeZone: string }) {
@@ -41,6 +41,9 @@ export function ContentTable({ items, timeZone }: { items: ContentSummary[]; tim
                     <Link href={`/content/${c.id}`} className="font-semibold wrap-anywhere hover:underline">
                       {c.title}
                     </Link>
+                    <p className="mt-0.5 text-xs">
+                      {LANGUAGE_LABEL[c.language]} · {FORMAT_LABEL[c.format]}
+                    </p>
                     <div className="mt-1.5 flex flex-wrap gap-1.5 @2xl:hidden">
                       <StatusBadge status={c.status} />
                       <CategoryBadge category={c.category} />

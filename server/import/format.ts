@@ -63,17 +63,17 @@ const FIELDS = {
 };
 
 const Item = z.object(FIELDS).transform(({ format, language, script, ...fields }, ctx) => {
-  // The same checks as the editor, so an import can't hold anything the editor would refuse.
-  const content = ContentInput.safeParse({ ...fields, imageId: null });
-  if (!content.success) {
-    for (const { path, message } of content.error.issues) ctx.addIssue({ code: "custom", path: [...path], message });
-    return z.NEVER;
-  }
   if (script && format !== "REEL") {
     ctx.addIssue({ code: "custom", path: ["script"], message: "Only a reel can have a script. Change the format to reel." });
     return z.NEVER;
   }
-  return { ...content.data, format, language, script };
+  // The same checks as the editor, so an import can't hold anything the editor would refuse.
+  const content = ContentInput.safeParse({ ...fields, format, language, script, imageId: null });
+  if (!content.success) {
+    for (const { path, message } of content.error.issues) ctx.addIssue({ code: "custom", path: [...path], message });
+    return z.NEVER;
+  }
+  return content.data;
 });
 export type ImportItem = z.output<typeof Item>;
 

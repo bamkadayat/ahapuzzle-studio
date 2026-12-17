@@ -1,4 +1,4 @@
-import { Plus, SearchX } from "lucide-react";
+import { Download, Plus, SearchX } from "lucide-react";
 import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { inputClass, labelClass } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
-import { CATEGORIES, CATEGORY_LABEL, STATUSES, STATUS_LABEL, oneOf } from "@/lib/domain";
+import { CATEGORIES, CATEGORY_LABEL, LANGUAGES, LANGUAGE_LABEL, STATUSES, STATUS_LABEL, WORKFLOW_STATUSES, oneOf } from "@/lib/domain";
 import { pageNumber } from "@/lib/paging";
 import { getTimeZone, listContent } from "@/server/data/content";
 
@@ -20,29 +20,33 @@ export default async function ContentPage({ searchParams }: PageProps<"/content"
   const q = typeof params.q === "string" ? params.q.slice(0, 100) : "";
   const category = oneOf(CATEGORIES, params.category);
   const status = oneOf(STATUSES, params.status);
+  const language = oneOf(LANGUAGES, params.language);
   const page = pageNumber(params.page);
   const [{ items, total, pages }, timeZone] = await Promise.all([
-    listContent({ q, category, status }, page),
+    listContent({ q, category, status, language }, page),
     getTimeZone(),
   ]);
   const hrefFor = (n: number) =>
-    `/content?${new URLSearchParams({ ...(q && { q }), ...(category && { category }), ...(status && { status }), page: String(n) })}`;
-  const filtered = Boolean(q.trim() || category || status);
+    `/content?${new URLSearchParams({ ...(q && { q }), ...(category && { category }), ...(status && { status }), ...(language && { language }), page: String(n) })}`;
+  const filtered = Boolean(q.trim() || category || status || language);
 
   return (
     <>
-      <PageHeader title="Content" description="Every puzzle and quiz, from idea to published.">
-        <Link href="/content/new" className={buttonClass()}>
-          <Plus aria-hidden className="size-5" /> Create content
+      <PageHeader title="Content" description="Every puzzle and quiz, from ChatGPT draft to published post.">
+        <Link href="/content/new" className={buttonClass("quiet")}>
+          <Plus aria-hidden className="size-4" /> New content
+        </Link>
+        <Link href="/content/import" className={buttonClass()}>
+          <Download aria-hidden className="size-5" /> Import from ChatGPT
         </Link>
       </PageHeader>
 
       {/* The key resets the fields when the URL changes, for example after "Clear". */}
       <Form
-        key={`${q}|${category}|${status}`}
+        key={`${q}|${category}|${status}|${language}`}
         action="/content"
         role="search"
-        className="mb-5 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_auto]"
+        className="mb-5 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr_auto]"
       >
         <div>
           <label htmlFor="q" className={labelClass}>
@@ -69,9 +73,22 @@ export default async function ContentPage({ searchParams }: PageProps<"/content"
           </label>
           <select id="status" name="status" defaultValue={status ?? ""} className={inputClass}>
             <option value="">All statuses</option>
-            {STATUSES.map((s) => (
+            {(status === "IDEA" ? STATUSES : WORKFLOW_STATUSES).map((s) => (
               <option key={s} value={s}>
                 {STATUS_LABEL[s]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="language" className={labelClass}>
+            Language
+          </label>
+          <select id="language" name="language" defaultValue={language ?? ""} className={inputClass}>
+            <option value="">All languages</option>
+            {LANGUAGES.map((l) => (
+              <option key={l} value={l}>
+                {LANGUAGE_LABEL[l]}
               </option>
             ))}
           </select>
@@ -104,7 +121,7 @@ export default async function ContentPage({ searchParams }: PageProps<"/content"
         </EmptyState>
       ) : (
         <EmptyState icon={SearchX} title={filtered ? "Nothing matches these filters" : "No content yet"}>
-          <p>{filtered ? "Try a shorter search or clear the filters." : "Create your first puzzle to get started."}</p>
+          <p>{filtered ? "Try a shorter search or clear the filters." : "Import your first puzzle from ChatGPT to get started."}</p>
         </EmptyState>
       )}
     </>

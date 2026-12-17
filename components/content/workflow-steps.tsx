@@ -1,11 +1,12 @@
 import { Check } from "lucide-react";
-import { STATUSES, STATUS_LABEL, type Status } from "@/lib/domain";
+import { STATUS_LABEL, STATUSES, WORKFLOW_STATUSES, type Status } from "@/lib/domain";
 
 export function WorkflowSteps({ status }: { status: Status }) {
-  const current = STATUSES.indexOf(status);
+  const steps: readonly Status[] = status === "IDEA" ? STATUSES : WORKFLOW_STATUSES;
+  const current = steps.indexOf(status);
   return (
-    <ol aria-label="Workflow progress" className="grid grid-cols-3 gap-2 text-xs font-semibold sm:grid-cols-6">
-      {STATUSES.map((s, i) => (
+    <ol aria-label="Workflow progress" className="grid grid-cols-3 gap-2 text-xs font-semibold sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
+      {steps.map((s, i) => (
         <li
           key={s}
           aria-current={i === current ? "step" : undefined}

@@ -1,4 +1,4 @@
-import type { Status } from "@/lib/domain";
+import type { ReelScript } from "@/lib/domain";
 import { canStep, DELETABLE, editRule, missingForReview, type ApprovalStep } from "@/lib/workflow";
 import { Prisma, type PrismaClient } from "@/server/generated/prisma/client";
 import { fingerprint } from "./fingerprint";
@@ -18,19 +18,20 @@ const isNoMatch = (error: unknown) => hasCode(error, "P2025");
 const isNoImage = (error: unknown) => hasCode(error, "P2003");
 
 const withRole = (mediaId: string | null) => (mediaId ? [{ mediaId, role: "PUZZLE" as const }] : []);
-const withPositions = (options: ContentInput["options"]) => options.map((o, position) => ({ ...o, position }));
+const withPositions = <T>(items: T[]) => items.map((item, position) => ({ ...item, position }));
+const newScript = ({ hook, scenes }: ReelScript) => ({ hook, scenes: { create: withPositions(scenes) } });
 
 export async function createContent(
   db: PrismaClient,
-  { options, imageId, ...fields }: ContentInput,
-  status: Extract<Status, "IDEA" | "DRAFT">,
+  { options, imageId, script, ...fields }: ContentInput,
 ): Promise<{ id: string } | Refusal> {
   const creating = db.content.create({
     data: {
       ...fields,
       fingerprint: fingerprint(fields),
-      status,
+      status: "DRAFT",
       options: { create: withPositions(options) },
+      script: script ? { create: newScript(script) } : undefined,
       media: { create: withRole(imageId) },
       activity: { create: { action: "Created", contentTitle: fields.title } },
     },
@@ -47,9 +48,9 @@ export async function createContent(
 /** `version` is the `updatedAt` the editor opened with. A newer one means someone else saved since. */
 export async function updateContent(
   db: PrismaClient,
-  { id, version, content: { options, imageId, ...fields } }: { id: string; version: Date; content: ContentInput },
+  { id, version, content: { options, imageId, script, ...fields } }: { id: string; version: Date; content: ContentInput },
 ): Promise<Refusal | null> {
-  const current = await db.content.findUnique({ where: { id }, select: { status: true } });
+  const current = await db.content.findUnique({ where: { id }, select: { status: true, script: { select: { contentId: true } } } });
   if (!current) return "missing";
   const rule = editRule(current.status);
   if (rule === "locked") return "locked";
@@ -63,6 +64,11 @@ export async function updateContent(
         fingerprint: fingerprint(fields),
         ...(backToDraft && { status: "DRAFT", approvedAt: null }),
         options: { deleteMany: {}, create: withPositions(options) },
+        script: script
+          ? { upsert: { create: newScript(script), update: { hook: script.hook, scenes: { deleteMany: {}, create: withPositions(script.scenes) } } } }
+          : current.script
+            ? { delete: true }
+            : undefined,
         media: { deleteMany: { role: "PUZZLE" }, create: withRole(imageId) },
         activity: { create: { action: backToDraft ? "Edited and returned to draft" : "Edited", contentTitle: fields.title } },
       },
