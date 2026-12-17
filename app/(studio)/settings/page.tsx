@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
+import { FacebookCard, NOTICES } from "@/components/facebook/facebook-card";
 import { Card } from "@/components/ui/card";
 import { inputClass, labelClass } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { PreviewAction } from "@/components/ui/preview-action";
-import { FACEBOOK_PAGE } from "@/lib/defaults";
+import { oneOf } from "@/lib/domain";
 import { getTimeZone } from "@/server/data/content";
 
 export const metadata: Metadata = { title: "Settings" };
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
   const timeZone = await getTimeZone();
   const zones = [...new Set(["UTC", ...Intl.supportedValuesOf("timeZone")])];
   return (
@@ -40,15 +41,7 @@ export default async function SettingsPage() {
             Existing content won&apos;t change.
           </PreviewAction>
         </Card>
-        <Card title="Publishing">
-          <p className="font-semibold">Facebook: {FACEBOOK_PAGE}</p>
-          <p className="mt-1 text-sm">The only network for now. Others can be added later.</p>
-          <p className="mt-4 font-semibold">Manual, through Metricool</p>
-          <p className="mt-1 text-sm">
-            You post in Metricool, then confirm it here. Direct publishing needs Metricool&apos;s API, which is only in its
-            Advanced and Custom plans.
-          </p>
-        </Card>
+        <FacebookCard notice={oneOf(NOTICES, (await searchParams).facebook)} timeZone={timeZone} />
       </div>
     </>
   );

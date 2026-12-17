@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useId, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { buttonClass, type ButtonVariant } from "@/components/ui/button";
 
-type Result = { ok: true } | { ok: false; error: string };
+/** `goTo` lets the server choose the next page, for example to show a notice there. */
+type Result = { ok: true; goTo?: string } | { ok: false; error: string };
 
 /** Asks first, then runs a server action. Shows the reason if the server refuses. */
 export function ConfirmButton<Request>({
@@ -56,7 +57,8 @@ export function ConfirmButton<Request>({
       }
       if (!result.ok) return setError(result.error);
       // Replaced, so the back button doesn't lead to the deleted page.
-      if (goTo) router.replace(goTo);
+      const next = result.goTo ?? goTo;
+      if (next) router.replace(next);
       ref.current?.close();
     });
   }
