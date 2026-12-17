@@ -14,7 +14,7 @@ vi.mock("@/server/auth/session", () => ({
 }));
 
 const reads = await import("@/server/data/content");
-const actions = { ...(await import("@/server/content/actions")), ...(await import("@/server/media/actions")), ...(await import("@/server/facebook/actions")) };
+const actions = { ...(await import("@/server/content/actions")), ...(await import("@/server/media/actions")), ...(await import("@/server/facebook/actions")), ...(await import("@/server/import/actions")) };
 
 beforeEach(() => touched.mockClear());
 
