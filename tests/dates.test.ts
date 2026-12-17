@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_TIME_ZONE } from "@/lib/defaults";
-import { dayKey, formatTime, monthWeeks, parseMonth, shiftMonth } from "@/lib/dates";
+import { dayKey, formatTime, monthRange, monthWeeks, parseMonth, shiftMonth, startOfDay } from "@/lib/dates";
 
 describe("time zones", () => {
   it("puts one moment on different days in different zones", () => {
@@ -47,5 +47,23 @@ describe("months", () => {
     for (const bad of ["2026-13", "2026-00", "2026-1", "0000-01", "<script>", "", undefined, ["2026-12"]])
       expect(parseMonth(bad)).toBeUndefined();
     expect(parseMonth("2026-12")).toBe("2026-12");
+  });
+});
+
+describe("start of a day and month", () => {
+  it("uses the offset in force at that midnight, also on days the clocks change", () => {
+    const start = (day: string) => startOfDay(day, "Europe/Oslo").toISOString();
+    expect(start("2026-12-17")).toBe("2026-12-16T23:00:00.000Z");
+    expect(start("2026-07-01")).toBe("2026-06-30T22:00:00.000Z");
+    expect(start("2027-03-28")).toBe("2027-03-27T23:00:00.000Z");
+    expect(start("2027-03-29")).toBe("2027-03-28T22:00:00.000Z");
+    expect(start("2027-10-31")).toBe("2027-10-30T22:00:00.000Z");
+    expect(start("2027-11-01")).toBe("2027-10-31T23:00:00.000Z");
+    expect(startOfDay("2026-12-17", "America/New_York").toISOString()).toBe("2026-12-17T05:00:00.000Z");
+  });
+
+  it("covers a month that starts in summer time and ends in winter time", () => {
+    const { from, to } = monthRange("2027-10", "Europe/Oslo");
+    expect([from.toISOString(), to.toISOString()]).toEqual(["2027-09-30T22:00:00.000Z", "2027-10-31T23:00:00.000Z"]);
   });
 });
