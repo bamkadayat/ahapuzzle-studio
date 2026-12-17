@@ -1,11 +1,13 @@
 "use client";
 
-import { Info, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, TriangleAlert } from "lucide-react";
 import Link from "next/link";
-import { useId, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useId, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { inputClass, labelClass } from "@/components/ui/field";
+import { LIMITS, MAX_OPTIONS, MIN_OPTIONS } from "@/lib/content-limits";
 import {
   CATEGORIES,
   CATEGORY_LABEL,
@@ -16,19 +18,17 @@ import {
   type Content,
   type ContentOption,
 } from "@/lib/domain";
+import { createContentAction, updateContentAction, type SaveResult } from "@/server/content/actions";
 import { Thumbnail } from "./thumbnail";
 
 type Draft = Pick<
   Content,
-  "title" | "category" | "type" | "question" | "answer" | "explanation" | "difficulty" | "caption"
-> & { hashtags: string; options: ContentOption[] };
-
-const MAX_OPTIONS = 6;
-const MIN_OPTIONS = 2;
+  "title" | "category" | "type" | "question" | "answer" | "explanation" | "difficulty" | "caption" | "hashtags" | "options"
+>;
 
 function toDraft(source?: Content, copy = false): Draft {
   return {
-    title: source ? (copy ? `${source.title} (copy)` : source.title) : "",
+    title: source ? (copy ? `${source.title.slice(0, LIMITS.title - 7)} (copy)` : source.title) : "",
     category: source?.category ?? "VISUAL",
     type: source?.type ?? "MULTIPLE_CHOICE",
     question: source?.question ?? "",
@@ -37,23 +37,38 @@ function toDraft(source?: Content, copy = false): Draft {
     difficulty: source?.difficulty ?? "EASY",
     caption: source?.caption ?? "",
     hashtags: source?.hashtags ?? "#AhaPuzzle",
-    options: source?.options.length
-      ? source.options
-      : [
-          { text: "", isCorrect: true },
-          { text: "", isCorrect: false },
-        ],
+    options: padOptions(source?.options ?? []),
   };
 }
 
-function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
+/** A saved draft can have fewer options than the form shows. */
+function padOptions(options: ContentOption[]): ContentOption[] {
+  const missing = Math.max(0, MIN_OPTIONS - options.length);
+  const padded = [...options, ...Array.from({ length: missing }, () => ({ text: "", isCorrect: false }))];
+  return padded.some((o) => o.isCorrect) ? padded : padded.map((o, i) => ({ ...o, isCorrect: i === 0 }));
+}
+
+function FieldError({ id, children }: { id: string; children?: string }) {
+  return (
+    children && (
+      <p id={id} className="mt-1.5 flex gap-1.5 text-sm font-medium">
+        <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-copper" /> {children}
+      </p>
+    )
+  );
+}
+
+type Control = { id: string; "aria-invalid"?: true; "aria-describedby"?: string };
+
+function Field({ label, error, children }: { label: string; error?: string; children: (control: Control) => ReactNode }) {
   const id = useId();
   return (
     <div>
       <label htmlFor={id} className={labelClass}>
         {label}
       </label>
-      {children(id)}
+      {children(error ? { id, "aria-invalid": true, "aria-describedby": `${id}-error` } : { id })}
+      <FieldError id={`${id}-error`}>{error}</FieldError>
     </div>
   );
 }
@@ -68,16 +83,48 @@ export function ContentEditor({
   cancelHref: string;
 }) {
   const [draft, setDraft] = useState(() => toDraft(source, copy));
-  const [submitted, setSubmitted] = useState(false);
+  const [problem, setProblem] = useState<Extract<SaveResult, { ok: false }> | null>(null);
+  const [saving, startSaving] = useTransition();
+  const saved = useRef(false);
+  const router = useRouter();
   const optionsName = useId();
+  const isNew = !source || copy;
+
+  // Next.js keeps this page hidden after leaving it. Unsaved text should still
+  // be there on return, but a saved one shouldn't fill the next new item.
+  useLayoutEffect(
+    () => () => {
+      if (!saved.current) return;
+      saved.current = false;
+      setDraft(toDraft(source, copy));
+    },
+    [source, copy],
+  );
+
+  function save(status: "IDEA" | "DRAFT") {
+    setProblem(null);
+    startSaving(async () => {
+      let result: SaveResult;
+      try {
+        result = isNew
+          ? await createContentAction({ status, content: draft })
+          : await updateContentAction({ id: source.id, version: source.updatedAt, content: draft });
+      } catch {
+        result = { ok: false, error: "We couldn't reach the server. Check your connection, then try again." };
+      }
+      if (!result.ok) return setProblem(result);
+      saved.current = true;
+      router.push(`/content/${result.id}`);
+    });
+  }
 
   function set<K extends keyof Draft>(key: K, value: Draft[K]) {
-    setSubmitted(false);
     setDraft((d) => ({ ...d, [key]: value }));
   }
   const text = (key: "title" | "question" | "answer" | "explanation" | "caption" | "hashtags") => ({
     value: draft[key],
     onChange: (e: { target: { value: string } }) => set(key, e.target.value),
+    maxLength: LIMITS[key],
     className: inputClass,
   });
 
@@ -86,18 +133,19 @@ export function ContentEditor({
       method="post"
       onSubmit={(e) => {
         e.preventDefault();
-        setSubmitted(true);
+        // Enter in a text field saves too. A new idea needs its own button.
+        save("DRAFT");
       }}
       className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
     >
       <div className="grid gap-5">
         <Card title="Puzzle">
           <div className="grid gap-4">
-            <Field label="Title">{(id) => <input id={id} required maxLength={120} {...text("title")} />}</Field>
+            <Field label="Title" error={problem?.fields?.title}>{(control) => <input {...control} required {...text("title")} />}</Field>
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="Category">
-                {(id) => (
-                  <select id={id} value={draft.category} onChange={(e) => set("category", e.target.value as Draft["category"])} className={inputClass}>
+                {(control) => (
+                  <select {...control} value={draft.category} onChange={(e) => set("category", e.target.value as Draft["category"])} className={inputClass}>
                     {CATEGORIES.map((c) => (
                       <option key={c} value={c}>
                         {CATEGORY_LABEL[c]}
@@ -107,8 +155,8 @@ export function ContentEditor({
                 )}
               </Field>
               <Field label="Type">
-                {(id) => (
-                  <select id={id} value={draft.type} onChange={(e) => set("type", e.target.value as Draft["type"])} className={inputClass}>
+                {(control) => (
+                  <select {...control} value={draft.type} onChange={(e) => set("type", e.target.value as Draft["type"])} className={inputClass}>
                     {PUZZLE_TYPES.map((t) => (
                       <option key={t} value={t}>
                         {PUZZLE_TYPE_LABEL[t]}
@@ -118,8 +166,8 @@ export function ContentEditor({
                 )}
               </Field>
               <Field label="Difficulty">
-                {(id) => (
-                  <select id={id} value={draft.difficulty} onChange={(e) => set("difficulty", e.target.value as Draft["difficulty"])} className={inputClass}>
+                {(control) => (
+                  <select {...control} value={draft.difficulty} onChange={(e) => set("difficulty", e.target.value as Draft["difficulty"])} className={inputClass}>
                     {DIFFICULTIES.map((d) => (
                       <option key={d} value={d}>
                         {DIFFICULTY_LABEL[d]}
@@ -129,10 +177,10 @@ export function ContentEditor({
                 )}
               </Field>
             </div>
-            <Field label="Question">{(id) => <textarea id={id} rows={3} maxLength={500} {...text("question")} />}</Field>
+            <Field label="Question" error={problem?.fields?.question}>{(control) => <textarea {...control} rows={3} {...text("question")} />}</Field>
 
             {draft.type === "MULTIPLE_CHOICE" && (
-              <fieldset>
+              <fieldset aria-describedby={problem?.fields?.options && `${optionsName}-error`}>
                 <legend className={labelClass}>Options (select the correct one)</legend>
                 <ul className="space-y-2">
                   {draft.options.map((option, i) => (
@@ -150,7 +198,7 @@ export function ContentEditor({
                       <input
                         aria-label={`Option ${i + 1}`}
                         value={option.text}
-                        maxLength={120}
+                        maxLength={LIMITS.option}
                         onChange={(e) =>
                           set("options", draft.options.map((o, j) => (i === j ? { ...o, text: e.target.value } : o)))
                         }
@@ -179,17 +227,18 @@ export function ContentEditor({
                 >
                   <Plus aria-hidden className="size-4" /> Add option
                 </button>
+                <FieldError id={`${optionsName}-error`}>{problem?.fields?.options}</FieldError>
               </fieldset>
             )}
 
-            <Field label="Answer">{(id) => <input id={id} maxLength={300} {...text("answer")} />}</Field>
-            <Field label="Explanation">{(id) => <textarea id={id} rows={3} maxLength={1000} {...text("explanation")} />}</Field>
+            <Field label="Answer" error={problem?.fields?.answer}>{(control) => <input {...control} {...text("answer")} />}</Field>
+            <Field label="Explanation" error={problem?.fields?.explanation}>{(control) => <textarea {...control} rows={3} {...text("explanation")} />}</Field>
           </div>
         </Card>
         <Card title="Post">
           <div className="grid gap-4">
-            <Field label="Caption">{(id) => <textarea id={id} rows={5} maxLength={2200} {...text("caption")} />}</Field>
-            <Field label="Hashtags (separate with spaces)">{(id) => <input id={id} maxLength={300} {...text("hashtags")} />}</Field>
+            <Field label="Caption" error={problem?.fields?.caption}>{(control) => <textarea {...control} rows={5} {...text("caption")} />}</Field>
+            <Field label="Hashtags (separate with spaces)" error={problem?.fields?.hashtags}>{(control) => <input {...control} {...text("hashtags")} />}</Field>
           </div>
         </Card>
       </div>
@@ -202,18 +251,23 @@ export function ContentEditor({
         </Card>
         <div>
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className={buttonClass()}>
-              Save draft
+            <button type="submit" disabled={saving} className={buttonClass()}>
+              {saving ? "Saving…" : isNew ? "Save draft" : "Save changes"}
             </button>
+            {isNew && (
+              <button type="button" disabled={saving} onClick={() => save("IDEA")} className={buttonClass("secondary")}>
+                Save as idea
+              </button>
+            )}
             <Link href={cancelHref} className={buttonClass("secondary")}>
               Cancel
             </Link>
           </div>
-          <div role="status">
-            {submitted && (
-              <p className="mt-4 flex gap-2 rounded-xl bg-clay/30 p-3 text-sm font-medium">
-                <Info aria-hidden className="size-5 shrink-0" />
-                Saving isn&apos;t available yet. Your draft was not saved.
+          <div role="alert">
+            {problem && (
+              <p className="mt-4 flex gap-2 rounded-xl border border-copper p-3 text-sm font-medium">
+                <TriangleAlert aria-hidden className="size-5 shrink-0 text-copper" />
+                {problem.error}
               </p>
             )}
           </div>

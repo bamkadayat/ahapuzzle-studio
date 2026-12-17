@@ -12,9 +12,9 @@ export default async function NewContentPage({ searchParams }: PageProps<"/conte
     <>
       <PageHeader
         title={source ? "Duplicate content" : "Create content"}
-        description={source ? `Copied from “${source.title}”. The copy starts as a draft.` : "New content starts as a draft."}
+        description={source ? `Copied from “${source.title}”. The copy starts as a draft.` : "Only the title is needed to save. You can finish the rest later."}
       />
-      <ContentEditor key={source?.id ?? "new"} source={source} copy cancelHref={source ? `/content/${source.id}` : "/content"} />
+      <ContentEditor key={source ? `${source.id} ${source.updatedAt.getTime()}` : "new"} source={source} copy cancelHref={source ? `/content/${source.id}` : "/content"} />
     </>
   );
 }

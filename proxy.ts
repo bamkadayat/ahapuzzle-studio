@@ -7,6 +7,9 @@ import { SESSION_COOKIE } from "@/lib/session-cookie";
  */
 export function proxy(request: NextRequest) {
   if (request.cookies.has(SESSION_COOKIE)) return NextResponse.next();
+  // Server actions check the login themselves. A redirect here would replace the
+  // page, and with it any unsaved text.
+  if (request.method === "POST" && request.headers.has("next-action")) return NextResponse.next();
   return NextResponse.redirect(new URL("/login", request.url));
 }
 

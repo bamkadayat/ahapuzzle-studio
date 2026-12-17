@@ -1,0 +1,31 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const touched = vi.fn();
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/server/data/db", () => ({ db: () => (touched(), {}) }));
+// Nobody is signed in. The real requireAdmin redirects, which also throws.
+vi.mock("@/server/auth/session", () => ({
+  getAdmin: async () => null,
+  requireAdmin: async () => {
+    throw new Error("signed out");
+  },
+}));
+
+const reads = await import("@/server/data/content");
+const actions = await import("@/server/content/actions");
+
+beforeEach(() => touched.mockClear());
+
+describe("without a login", () => {
+  // Covers every export, so a new function without a check fails here.
+  it.each(Object.entries(reads))("%s reads nothing", async (_name, read) => {
+    await expect((read as (...args: unknown[]) => Promise<unknown>)("2026-12", "Europe/Oslo")).rejects.toThrow("signed out");
+    expect(touched).not.toHaveBeenCalled();
+  });
+
+  it.each(Object.entries(actions))("%s changes nothing", async (_name, action) => {
+    expect(await action({ anything: true })).toMatchObject({ ok: false, error: expect.stringContaining("signed out") });
+    expect(touched).not.toHaveBeenCalled();
+  });
+});
