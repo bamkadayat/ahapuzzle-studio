@@ -1,0 +1,50 @@
+import "server-only";
+import { connection } from "next/server";
+import { cache } from "react";
+import type { Activity, Category, Content, MediaAsset, Status } from "@/lib/domain";
+import { buildSampleData } from "./sample";
+
+/**
+ * The only module pages use to read data. Phase 3 swaps the bodies for Prisma
+ * queries and keeps these signatures.
+ */
+const load = cache(async () => {
+  await connection();
+  const now = new Date();
+  return { now, ...buildSampleData(now) };
+});
+
+export async function getNow(): Promise<Date> {
+  return (await load()).now;
+}
+
+/** The zone stays UTC, and is labelled as such, until it is set in Settings. */
+export async function getTimeZone(): Promise<string> {
+  return "UTC";
+}
+
+export type ContentFilter = { q?: string; category?: Category; status?: Status };
+
+export async function listContent(filter: ContentFilter = {}): Promise<Content[]> {
+  const q = filter.q?.trim().toLowerCase();
+  return (await load()).contents
+    .filter(
+      (c) =>
+        (!filter.category || c.category === filter.category) &&
+        (!filter.status || c.status === filter.status) &&
+        (!q || [c.title, c.question, c.caption, ...c.hashtags].some((t) => t.toLowerCase().includes(q))),
+    )
+    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+}
+
+export async function getContent(id: string): Promise<Content | undefined> {
+  return (await load()).contents.find((c) => c.id === id);
+}
+
+export async function listMedia(): Promise<MediaAsset[]> {
+  return [...(await load()).media].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+}
+
+export async function listActivity(limit: number): Promise<Activity[]> {
+  return (await load()).activity.slice(0, limit);
+}
