@@ -4,6 +4,7 @@ import { monthRange } from "@/lib/dates";
 import { DEFAULT_TIME_ZONE } from "@/lib/defaults";
 import { requireAdmin } from "@/server/auth/session";
 import * as queries from "@/server/content/queries";
+import * as media from "@/server/media/queries";
 import { db } from "./db";
 
 /** The only module pages use to read data. Every function checks the login first. */
@@ -56,4 +57,16 @@ export async function listUpcoming(take: number) {
 
 export async function listPublished() {
   return queries.listPublished(await admin());
+}
+
+export async function listImages(page: number) {
+  return media.listImages(await admin(), page);
+}
+
+export async function listImageChoices() {
+  return media.listImageChoices(await admin());
+}
+
+export async function getImage(id: string) {
+  return media.getImage(await admin(), id);
 }

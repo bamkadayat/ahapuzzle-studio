@@ -21,6 +21,7 @@ const raw = {
   explanation: "",
   caption: "",
   hashtags: "AhaPuzzle, #space  #SPACE",
+  imageId: null,
   options: [
     { text: "Mars", isCorrect: false },
     { text: " Jupiter ", isCorrect: true },
@@ -28,6 +29,11 @@ const raw = {
   ],
 };
 const input = (change: object = {}) => ContentInput.parse({ ...raw, ...change });
+async function create(content: ContentInput, status: "IDEA" | "DRAFT"): Promise<string> {
+  const result = await createContent(t.prisma, content, status);
+  if (typeof result === "string") throw new Error(result);
+  return result.id;
+}
 const problem = (change: object) => ContentInput.safeParse({ ...raw, ...change }).error?.issues[0];
 const load = (id: string) =>
   t.prisma.content.findUniqueOrThrow({ where: { id }, include: { options: { orderBy: { position: "asc" } } } });
@@ -74,15 +80,15 @@ describe("checking input", () => {
 
 describe("saving", () => {
   it("creates a draft or an idea and records it", async () => {
-    const draft = await load(await createContent(t.prisma, input(), "DRAFT"));
+    const draft = await load(await create(input(), "DRAFT"));
     expect(draft).toMatchObject({ status: "DRAFT", approvedAt: null, title: "Which planet?" });
     expect(draft.options.map((o) => o.text)).toEqual(["Mars", "Jupiter"]);
-    expect((await load(await createContent(t.prisma, input(), "IDEA"))).status).toBe("IDEA");
+    expect((await load(await create(input(), "IDEA"))).status).toBe("IDEA");
     expect(await actions()).toEqual(["Created", "Created"]);
   });
 
   it("replaces fields and options", async () => {
-    const before = await load(await createContent(t.prisma, input(), "DRAFT"));
+    const before = await load(await create(input(), "DRAFT"));
     const content = input({ title: "New", options: [{ text: "Venus", isCorrect: true }] });
     expect(await updateContent(t.prisma, { id: before.id, version: before.updatedAt, content })).toBeNull();
     const after = await load(before.id);
@@ -93,11 +99,11 @@ describe("saving", () => {
 
   it("stores hostile text exactly as typed", async () => {
     const title = `'); DROP TABLE "Content"; -- <script>alert(1)</script>`;
-    expect((await load(await createContent(t.prisma, input({ title }), "DRAFT"))).title).toBe(title);
+    expect((await load(await create(input({ title }), "DRAFT"))).title).toBe(title);
   });
 
   it("returns approved content to draft and clears the approval", async () => {
-    const id = await createContent(t.prisma, input(), "DRAFT");
+    const id = await create(input(), "DRAFT");
     const { updatedAt } = await t.prisma.content.update({ where: { id }, data: { status: "APPROVED", approvedAt: new Date() } });
     expect(await updateContent(t.prisma, { id, version: updatedAt, content: input() })).toBeNull();
     expect(await load(id)).toMatchObject({ status: "DRAFT", approvedAt: null });
@@ -105,14 +111,14 @@ describe("saving", () => {
   });
 
   it.each(["SCHEDULED", "PUBLISHED"] as const)("never changes %s content", async (status) => {
-    const id = await createContent(t.prisma, input(), "DRAFT");
+    const id = await create(input(), "DRAFT");
     const { updatedAt } = await t.prisma.content.update({ where: { id }, data: { status } });
     expect(await updateContent(t.prisma, { id, version: updatedAt, content: input({ title: "Sneaky" }) })).toBe("locked");
     expect(await load(id)).toMatchObject({ title: "Which planet?", status });
   });
 
   it("keeps the newer version when an older one is saved, and records nothing", async () => {
-    const { id, updatedAt: version } = await load(await createContent(t.prisma, input(), "DRAFT"));
+    const { id, updatedAt: version } = await load(await create(input(), "DRAFT"));
     await updateContent(t.prisma, { id, version, content: input({ title: "Second tab" }) });
     expect(await updateContent(t.prisma, { id, version, content: input({ title: "First tab", options: [] }) })).toBe("changed");
     const after = await load(id);
@@ -122,7 +128,7 @@ describe("saving", () => {
   });
 
   it("lets only one of several simultaneous saves win", async () => {
-    const { id, updatedAt: version } = await load(await createContent(t.prisma, input(), "DRAFT"));
+    const { id, updatedAt: version } = await load(await create(input(), "DRAFT"));
     const results = await Promise.all(
       ["a", "b", "c", "d"].map((title) => updateContent(t.prisma, { id, version, content: input({ title }) })),
     );
@@ -138,7 +144,7 @@ describe("saving", () => {
 
 describe("deleting", () => {
   it.each(["IDEA", "DRAFT", "READY_FOR_REVIEW", "APPROVED"] as const)("removes %s content but keeps its activity", async (status) => {
-    const id = await createContent(t.prisma, input(), "DRAFT");
+    const id = await create(input(), "DRAFT");
     await t.prisma.content.update({ where: { id }, data: { status } });
     expect(await deleteContent(t.prisma, id)).toBeNull();
     expect(await t.prisma.content.count()).toBe(0);
@@ -151,7 +157,7 @@ describe("deleting", () => {
   });
 
   it.each(["SCHEDULED", "PUBLISHED"] as const)("never removes %s content, and records nothing", async (status) => {
-    const id = await createContent(t.prisma, input(), "DRAFT");
+    const id = await create(input(), "DRAFT");
     await t.prisma.content.update({ where: { id }, data: { status } });
     expect(await deleteContent(t.prisma, id)).toBe("locked");
     expect((await load(id)).options).toHaveLength(2);
@@ -159,7 +165,7 @@ describe("deleting", () => {
   });
 
   it("deletes only once when asked twice at the same time", async () => {
-    const id = await createContent(t.prisma, input(), "DRAFT");
+    const id = await create(input(), "DRAFT");
     const results = await Promise.all([deleteContent(t.prisma, id), deleteContent(t.prisma, id)]);
     expect(results.filter((r) => r === null)).toHaveLength(1);
     expect(await actions()).toEqual(["Created", "Deleted"]);

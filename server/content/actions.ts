@@ -13,6 +13,7 @@ export type SaveResult = { ok: true; id: string } | { ok: false; error: string; 
 const REFUSED: Record<Refusal, string> = {
   missing: "This content no longer exists. It may have been deleted.",
   locked: "Scheduled and published posts can't be changed or deleted.",
+  "no-image": "The chosen image was deleted. Choose another one, then save again.",
   changed: "This content was changed somewhere else after you opened it. Copy your text, reload the page, then try again.",
 };
 // An error instead of a redirect, so nothing typed in the form is lost.
@@ -29,7 +30,10 @@ export async function createContentAction(request: unknown): Promise<SaveResult>
   if (!(await getAdmin())) return SIGNED_OUT;
   const parsed = CreateRequest.safeParse(request);
   if (!parsed.success) return invalid(parsed.error);
-  return save(async () => ({ ok: true, id: await createContent(db(), parsed.data.content, parsed.data.status) }));
+  return save(async () => {
+    const result = await createContent(db(), parsed.data.content, parsed.data.status);
+    return typeof result === "string" ? { ok: false, error: REFUSED[result] } : { ok: true, id: result.id };
+  });
 }
 
 export async function updateContentAction(request: unknown): Promise<SaveResult> {

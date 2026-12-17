@@ -40,6 +40,7 @@ export const ContentInput = z
     explanation: text(LIMITS.explanation),
     caption: text(LIMITS.caption),
     hashtags: Hashtags,
+    imageId: z.string().min(1).max(64).nullable(),
     options: z.unknown(),
   })
   .transform((input, ctx) => {
