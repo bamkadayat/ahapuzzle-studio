@@ -2,7 +2,7 @@
 
 Private content studio for AhaPuzzle: plan, review, schedule and track puzzles and quizzes.
 
-**Status:** Phase 3 of 9, in progress. Login works. The content screens still use sample data, so nothing you do there is saved.
+**Status:** Phase 4 of 9, in progress. Login works, and every page shows real data. Images, approval, scheduling and analytics are still previews.
 
 ## Run it locally
 

@@ -7,12 +7,12 @@ import { buttonClass } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { editRule } from "@/lib/workflow";
-import { getContent, listMedia } from "@/server/data/content";
+import { getContent } from "@/server/data/content";
 
 export const metadata: Metadata = { title: "Edit content" };
 
 export default async function EditContentPage({ params }: PageProps<"/content/[id]/edit">) {
-  const [content, media] = await Promise.all([getContent((await params).id), listMedia()]);
+  const content = await getContent((await params).id);
   if (!content) notFound();
   const rule = editRule(content.status);
   const href = `/content/${content.id}`;
@@ -39,7 +39,7 @@ export default async function EditContentPage({ params }: PageProps<"/content/[i
           This content is approved. Saving a change returns it to Draft, and it will need approval again.
         </p>
       )}
-      <ContentEditor key={content.id} source={content} media={media} cancelHref={href} />
+      <ContentEditor key={content.id} source={content} cancelHref={href} />
     </>
   );
 }

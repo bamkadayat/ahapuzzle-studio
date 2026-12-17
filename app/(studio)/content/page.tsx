@@ -8,7 +8,9 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { inputClass, labelClass } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
+import { Pagination } from "@/components/ui/pagination";
 import { CATEGORIES, CATEGORY_LABEL, STATUSES, STATUS_LABEL, oneOf } from "@/lib/domain";
+import { MAX_PAGE } from "@/server/content/queries";
 import { getTimeZone, listContent } from "@/server/data/content";
 
 export const metadata: Metadata = { title: "Content" };
@@ -18,7 +20,14 @@ export default async function ContentPage({ searchParams }: PageProps<"/content"
   const q = typeof params.q === "string" ? params.q.slice(0, 100) : "";
   const category = oneOf(CATEGORIES, params.category);
   const status = oneOf(STATUSES, params.status);
-  const [items, timeZone] = await Promise.all([listContent({ q, category, status }), getTimeZone()]);
+  const requested = Number(params.page);
+  const page = Number.isInteger(requested) && requested >= 1 && requested <= MAX_PAGE ? requested : 1;
+  const [{ items, total, pages }, timeZone] = await Promise.all([
+    listContent({ q, category, status }, page),
+    getTimeZone(),
+  ]);
+  const hrefFor = (n: number) =>
+    `/content?${new URLSearchParams({ ...(q && { q }), ...(category && { category }), ...(status && { status }), page: String(n) })}`;
   const filtered = Boolean(q.trim() || category || status);
 
   return (
@@ -81,12 +90,19 @@ export default async function ContentPage({ searchParams }: PageProps<"/content"
       </Form>
 
       <p role="status" className="mb-3 text-sm font-medium">
-        {items.length} {items.length === 1 ? "item" : "items"}
+        {total} {total === 1 ? "item" : "items"}
       </p>
       {items.length ? (
         <Card>
           <ContentTable items={items} timeZone={timeZone} />
+          <Pagination page={page} pages={pages} hrefFor={hrefFor} />
         </Card>
+      ) : total > 0 ? (
+        <EmptyState icon={SearchX} title="There is no such page">
+          <Link href={hrefFor(1)} className={`${buttonClass()} mt-4`}>
+            Go to the first page
+          </Link>
+        </EmptyState>
       ) : (
         <EmptyState icon={SearchX} title={filtered ? "Nothing matches these filters" : "No content yet"}>
           <p>{filtered ? "Try a shorter search or clear the filters." : "Create your first puzzle to get started."}</p>

@@ -1,23 +1,22 @@
 import { CalendarX, ChevronLeft, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { eventsByDay, toEvents } from "@/components/calendar/events";
-import { StatusActions } from "@/components/content/status-actions";
+import { eventsByDay } from "@/components/calendar/events";
 import { StatusBadge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { dayKey, dayLabel, formatTime, monthLabel, monthWeeks, parseMonth, shiftMonth } from "@/lib/dates";
-import { getNow, getTimeZone, listContent } from "@/server/data/content";
+import { getNow, getTimeZone, listEvents } from "@/server/data/content";
 
 export const metadata: Metadata = { title: "Calendar" };
 
 export default async function CalendarPage({ searchParams }: PageProps<"/calendar">) {
-  const [params, items, now, timeZone] = await Promise.all([searchParams, listContent(), getNow(), getTimeZone()]);
+  const [params, now, timeZone] = await Promise.all([searchParams, getNow(), getTimeZone()]);
   const today = dayKey(now, timeZone);
   const month = parseMonth(params.month) ?? today.slice(0, 7);
-  const byDay = eventsByDay(toEvents(items), timeZone);
-  const agenda = [...byDay].filter(([day]) => day.startsWith(month));
+  const byDay = eventsByDay(await listEvents(month, timeZone), timeZone);
+  const agenda = [...byDay];
 
   return (
     <>
@@ -65,17 +64,17 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
                       </span>
                     )}
                     <ul className="mt-1 space-y-1">
-                      {(day ? (byDay.get(day) ?? []) : []).map(({ content, at, kind }) => (
-                        <li key={content.id}>
+                      {(day ? (byDay.get(day) ?? []) : []).map(({ id, contentId, title, at, kind }) => (
+                        <li key={id}>
                           <Link
-                            href={`/content/${content.id}`}
+                            href={`/content/${contentId}`}
                             className={`block rounded-lg border-l-4 px-2 py-1 text-xs hover:underline ${
                               kind === "scheduled" ? "border-olive bg-olive/20" : "border-copper bg-clay/25"
                             }`}
                           >
                             <span className="sr-only">{kind === "scheduled" ? "Scheduled" : "Published"} </span>
                             <span className="block font-medium">{formatTime(at, timeZone)}</span>
-                            <span className="line-clamp-2 font-semibold wrap-anywhere">{content.title}</span>
+                            <span className="line-clamp-2 font-semibold wrap-anywhere">{title}</span>
                           </Link>
                         </li>
                       ))}
@@ -95,21 +94,16 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
             <li key={day} id={`day-${day}`} className="scroll-mt-24">
               <h3 className="mb-2 text-sm font-semibold">{dayLabel(day)}</h3>
               <ul className="grid gap-2">
-                {events.map(({ content, at }) => (
-                  <li key={content.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4">
+                {events.map(({ id, contentId, title, at, kind }) => (
+                  <li key={id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4">
                     <div>
                       <p className="flex flex-wrap items-center gap-2 text-sm">
-                        {formatTime(at, timeZone)} <StatusBadge status={content.status} />
+                        {formatTime(at, timeZone)} <StatusBadge status={kind === "scheduled" ? "SCHEDULED" : "PUBLISHED"} />
                       </p>
-                      <Link href={`/content/${content.id}`} className="mt-1 block font-semibold hover:underline">
-                        {content.title}
+                      <Link href={`/content/${contentId}`} className="mt-1 block font-semibold hover:underline">
+                        {title}
                       </Link>
                     </div>
-                    {content.status === "SCHEDULED" && (
-                      <div className="flex flex-wrap gap-2">
-                        <StatusActions content={content} timeZone={timeZone} />
-                      </div>
-                    )}
                   </li>
                 ))}
               </ul>

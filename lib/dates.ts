@@ -62,3 +62,32 @@ export function monthWeeks(month: string): (string | null)[][] {
   while (cells.length % 7) cells.push(null);
   return Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
 }
+
+/** Minutes the zone is ahead of UTC at one moment. */
+function offsetMinutes(at: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+  }).formatToParts(at);
+  const get = (type: string) => Number(parts.find((p) => p.type === type)!.value);
+  const local = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"));
+  return Math.round((local - at) / 60_000);
+}
+
+/** The moment a calendar day starts in a zone. */
+export function startOfDay(key: string, timeZone: string): Date {
+  const midnight = Date.parse(`${key}T00:00:00Z`);
+  const guess = midnight - offsetMinutes(midnight, timeZone) * 60_000;
+  // The offset can differ between the two moments when clocks change that day.
+  return new Date(midnight - offsetMinutes(guess, timeZone) * 60_000);
+}
+
+/** From the first moment of a month up to, but not including, the next one. */
+export function monthRange(month: string, timeZone: string): { from: Date; to: Date } {
+  return { from: startOfDay(`${month}-01`, timeZone), to: startOfDay(`${shiftMonth(month, 1)}-01`, timeZone) };
+}

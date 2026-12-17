@@ -1,17 +1,17 @@
 import { CircleCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Artwork } from "@/components/content/artwork";
 import { StatusActions } from "@/components/content/status-actions";
+import { Thumbnail } from "@/components/content/thumbnail";
 import { CategoryBadge, StatusBadge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { getTimeZone, listContent } from "@/server/data/content";
+import { getTimeZone, listForReview } from "@/server/data/content";
 
 export const metadata: Metadata = { title: "Approvals" };
 
 export default async function ApprovalsPage() {
-  const [items, timeZone] = await Promise.all([listContent({ status: "READY_FOR_REVIEW" }), getTimeZone()]);
+  const [items, timeZone] = await Promise.all([listForReview(), getTimeZone()]);
   return (
     <>
       <PageHeader title="Approvals" description="Approving never schedules or publishes a post." />
@@ -19,7 +19,7 @@ export default async function ApprovalsPage() {
         <ul className="grid gap-5">
           {items.map((c) => (
             <li key={c.id} className="grid gap-5 rounded-2xl border p-5 md:grid-cols-[14rem_minmax(0,1fr)]">
-              <Artwork media={c.media} alt={c.media ? `Image for ${c.title}` : ""} className="aspect-3/2 w-full" />
+              <Thumbnail category={c.category} className="aspect-3/2 w-full" />
               <div>
                 <div className="flex flex-wrap gap-2">
                   <StatusBadge status={c.status} />
@@ -42,7 +42,7 @@ export default async function ApprovalsPage() {
                   <div className="lg:col-span-2">
                     <dt className="font-semibold">Caption</dt>
                     <dd className="whitespace-pre-line">{c.caption}</dd>
-                    <dd className="mt-1 font-semibold text-olive">{c.hashtags.join(" ")}</dd>
+                    <dd className="mt-1 font-semibold text-olive">{c.hashtags}</dd>
                   </div>
                 </dl>
                 <div className="mt-4 flex flex-wrap gap-2">

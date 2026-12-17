@@ -5,10 +5,10 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import { buttonClass, type ButtonVariant } from "./button";
 
 /**
- * A button that asks for confirmation. Phase 2 has no backend, so confirming
- * says plainly that nothing happened. Later phases pass a server action.
+ * Stands in for an action that a later phase adds. It shows the confirmation,
+ * then says plainly that nothing happened.
  */
-export function SampleAction({
+export function PreviewAction({
   label,
   title,
   children,
@@ -50,7 +50,7 @@ export function SampleAction({
           {done && (
             <p className="mt-4 flex gap-2 rounded-xl bg-clay/30 p-3 text-sm font-medium">
               <Info aria-hidden className="size-5 shrink-0" />
-              This is a preview with sample data. Nothing was changed.
+              This isn&apos;t available yet. Nothing was changed.
             </p>
           )}
         </div>

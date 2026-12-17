@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Card } from "@/components/ui/card";
 import { inputClass, labelClass } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
-import { SampleAction } from "@/components/ui/sample-action";
+import { PreviewAction } from "@/components/ui/preview-action";
 import { FACEBOOK_PAGE } from "@/lib/defaults";
 import { getTimeZone } from "@/server/data/content";
 
@@ -27,18 +27,18 @@ export default async function SettingsPage() {
             ))}
           </select>
           <p className="mt-2 mb-4 text-sm">Changes for daylight saving are automatic.</p>
-          <SampleAction label="Save time zone" title="Change the time zone?">
+          <PreviewAction label="Save time zone" title="Change the time zone?">
             Scheduled posts keep the same moment in time. Only the displayed time changes.
-          </SampleAction>
+          </PreviewAction>
         </Card>
         <Card title="Default hashtags">
           <label htmlFor="hashtags" className={labelClass}>
             Added to new content
           </label>
           <input id="hashtags" defaultValue="#AhaPuzzle #ThinkSolveHaveFun" className={`${inputClass} mb-4`} />
-          <SampleAction label="Save hashtags" title="Save default hashtags?">
+          <PreviewAction label="Save hashtags" title="Save default hashtags?">
             Existing content won&apos;t change.
-          </SampleAction>
+          </PreviewAction>
         </Card>
         <Card title="Publishing">
           <p className="font-semibold">Facebook: {FACEBOOK_PAGE}</p>
