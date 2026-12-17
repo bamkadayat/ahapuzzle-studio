@@ -1,0 +1,139 @@
+import type {
+  Activity,
+  CalendarEvent,
+  Category,
+  Content,
+  ContentSummary,
+  PublishedPost,
+  Status,
+} from "@/lib/domain";
+import type { Prisma, PrismaClient } from "@/server/generated/prisma/client";
+
+/**
+ * Database reads. Each one selects only the columns a page shows and has a
+ * limit. `server/data/content.ts` adds the login check; pages use that file.
+ */
+export const PAGE_SIZE = 20;
+export const MAX_PAGE = 10_000;
+
+const SUMMARY = { id: true, title: true, category: true, status: true, updatedAt: true } as const;
+// The id breaks ties, so an item can't appear on two pages.
+const NEWEST = [{ updatedAt: "desc" }, { id: "desc" }] satisfies Prisma.ContentOrderByWithRelationInput[];
+
+export type ContentFilter = { q?: string; category?: Category; status?: Status };
+export type ContentPage = { items: ContentSummary[]; total: number; page: number; pages: number };
+
+export async function listContent(db: PrismaClient, filter: ContentFilter, page = 1): Promise<ContentPage> {
+  const q = filter.q?.trim();
+  const where: Prisma.ContentWhereInput = {
+    category: filter.category,
+    status: filter.status,
+    OR: q ? [{ title: { contains: q } }, { question: { contains: q } }, { hashtags: { contains: q } }] : undefined,
+  };
+  const [items, total] = await Promise.all([
+    db.content.findMany({ where, select: SUMMARY, orderBy: NEWEST, take: PAGE_SIZE, skip: (page - 1) * PAGE_SIZE }),
+    db.content.count({ where }),
+  ]);
+  return { items, total, page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
+}
+
+export function getContent(db: PrismaClient, id: string): Promise<Content | null> {
+  return db.content.findUnique({
+    where: { id },
+    include: { options: { select: { text: true, isCorrect: true }, orderBy: { position: "asc" } } },
+  });
+}
+
+export type ReviewItem = Pick<
+  Content,
+  "id" | "title" | "category" | "status" | "question" | "answer" | "caption" | "hashtags"
+>;
+
+export function listForReview(db: PrismaClient): Promise<ReviewItem[]> {
+  return db.content.findMany({
+    where: { status: "READY_FOR_REVIEW" },
+    select: { id: true, title: true, category: true, status: true, question: true, answer: true, caption: true, hashtags: true },
+    orderBy: { updatedAt: "asc" },
+    take: PAGE_SIZE,
+  });
+}
+
+export type Counts = { byStatus: Partial<Record<Status, number>>; byCategory: Partial<Record<Category, number>> };
+
+export async function countContent(db: PrismaClient): Promise<Counts> {
+  const [statuses, categories] = await Promise.all([
+    db.content.groupBy({ by: "status", _count: { _all: true } }),
+    db.content.groupBy({ by: "category", _count: { _all: true } }),
+  ]);
+  return {
+    byStatus: Object.fromEntries(statuses.map((r) => [r.status, r._count._all])),
+    byCategory: Object.fromEntries(categories.map((r) => [r.category, r._count._all])),
+  };
+}
+
+export function listRecent(db: PrismaClient, take: number): Promise<ContentSummary[]> {
+  return db.content.findMany({ select: SUMMARY, orderBy: NEWEST, take });
+}
+
+export function listActivity(db: PrismaClient, take: number): Promise<Activity[]> {
+  return db.activityLog.findMany({
+    select: { id: true, action: true, contentId: true, contentTitle: true, createdAt: true },
+    orderBy: { createdAt: "desc" },
+    take,
+  });
+}
+
+const MAX_EVENTS = 500;
+
+export async function listEvents(db: PrismaClient, range: { from: Date; to: Date }): Promise<CalendarEvent[]> {
+  const between = { gte: range.from, lt: range.to };
+  const content = { select: { title: true } };
+  const [scheduled, published] = await Promise.all([
+    db.scheduledPost.findMany({
+      where: { state: "ACTIVE", scheduledAt: between },
+      select: { id: true, contentId: true, scheduledAt: true, content },
+      orderBy: { scheduledAt: "asc" },
+      take: MAX_EVENTS,
+    }),
+    db.publishedPost.findMany({
+      where: { publishedAt: between },
+      select: { id: true, contentId: true, publishedAt: true, content },
+      orderBy: { publishedAt: "asc" },
+      take: MAX_EVENTS,
+    }),
+  ]);
+  return [
+    ...scheduled.map((p) => ({ id: p.id, contentId: p.contentId, title: p.content.title, at: p.scheduledAt, kind: "scheduled" as const })),
+    ...published.map((p) => ({ id: p.id, contentId: p.contentId, title: p.content.title, at: p.publishedAt, kind: "published" as const })),
+  ].sort((a, b) => a.at.getTime() - b.at.getTime());
+}
+
+export async function listUpcoming(db: PrismaClient, take: number): Promise<CalendarEvent[]> {
+  const posts = await db.scheduledPost.findMany({
+    where: { state: "ACTIVE" },
+    select: { id: true, contentId: true, scheduledAt: true, content: { select: { title: true } } },
+    orderBy: { scheduledAt: "asc" },
+    take,
+  });
+  return posts.map((p) => ({ id: p.id, contentId: p.contentId, title: p.content.title, at: p.scheduledAt, kind: "scheduled" }));
+}
+
+/** The newest published posts, each with its latest metrics. */
+export async function listPublished(db: PrismaClient): Promise<PublishedPost[]> {
+  const posts = await db.publishedPost.findMany({
+    select: {
+      id: true,
+      contentId: true,
+      publishedAt: true,
+      content: { select: { title: true } },
+      analytics: {
+        select: { reach: true, views: true, reactions: true, comments: true, shares: true },
+        orderBy: { recordedAt: "desc" },
+        take: 1,
+      },
+    },
+    orderBy: { publishedAt: "desc" },
+    take: PAGE_SIZE,
+  });
+  return posts.map(({ content, analytics, ...post }) => ({ ...post, title: content.title, metrics: analytics[0] ?? null }));
+}

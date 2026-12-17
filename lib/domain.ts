@@ -59,22 +59,6 @@ export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
   HARD: "Hard",
 };
 
-export type ArtKind = "sequence" | "pair" | "count" | "shapes" | "maze" | "question";
-
-export type MediaAsset = {
-  id: string;
-  fileName: string;
-  fileType: string;
-  width: number;
-  height: number;
-  sizeBytes: number;
-  createdAt: Date;
-  /** Placeholder artwork. Replaced by a stored image URL in Phase 5. */
-  art: ArtKind;
-  artText?: string;
-  usedBy: { id: string; title: string }[];
-};
-
 /** `null` means the metric is unavailable. Zero means a real zero. */
 export type Metrics = {
   reach: number | null;
@@ -86,10 +70,16 @@ export type Metrics = {
 
 export type ContentOption = { text: string; isCorrect: boolean };
 
-export type Content = {
+/** One line in a list. Lists never load the long text fields. */
+export type ContentSummary = {
   id: string;
   title: string;
   category: Category;
+  status: Status;
+  updatedAt: Date;
+};
+
+export type Content = ContentSummary & {
   type: PuzzleType;
   question: string;
   answer: string;
@@ -97,23 +87,35 @@ export type Content = {
   difficulty: Difficulty;
   options: ContentOption[];
   caption: string;
-  hashtags: string[];
-  status: Status;
+  /** Space-separated, each starting with "#". */
+  hashtags: string;
   createdAt: Date;
-  updatedAt: Date;
   approvedAt: Date | null;
-  scheduledAt: Date | null;
-  publishedAt: Date | null;
-  media: MediaAsset | null;
-  metrics: Metrics | null;
+};
+
+export type CalendarEvent = {
+  id: string;
+  contentId: string;
+  title: string;
+  at: Date;
+  kind: "scheduled" | "published";
 };
 
 export type Activity = {
   id: string;
   action: string;
+  /** Null once the content is deleted. The title stays. */
+  contentId: string | null;
+  contentTitle: string | null;
+  createdAt: Date;
+};
+
+export type PublishedPost = {
+  id: string;
   contentId: string;
-  contentTitle: string;
-  at: Date;
+  title: string;
+  publishedAt: Date;
+  metrics: Metrics | null;
 };
 
 /** Interactions divided by reach. `null` when any part is missing or reach is 0. */

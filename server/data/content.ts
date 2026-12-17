@@ -1,24 +1,15 @@
 import "server-only";
-import { connection } from "next/server";
 import { cache } from "react";
+import { monthRange } from "@/lib/dates";
 import { DEFAULT_TIME_ZONE } from "@/lib/defaults";
-import type { Activity, Category, Content, MediaAsset, Status } from "@/lib/domain";
 import { requireAdmin } from "@/server/auth/session";
-import { buildSampleData } from "./sample";
+import * as queries from "@/server/content/queries";
+import { db } from "./db";
 
-/**
- * The only module pages use to read data. Phase 4 swaps the bodies for Prisma
- * queries and keeps these signatures. Every read checks the session first.
- */
-const load = cache(async () => {
+/** The only module pages use to read data. Every function checks the login first. */
+async function admin() {
   await requireAdmin();
-  await connection();
-  const now = new Date();
-  return { now, ...buildSampleData(now) };
-});
-
-export async function getNow(): Promise<Date> {
-  return (await load()).now;
+  return db();
 }
 
 /** The zone for every date on screen. Dates are stored in UTC. */
@@ -27,28 +18,42 @@ export async function getTimeZone(): Promise<string> {
   return DEFAULT_TIME_ZONE;
 }
 
-export type ContentFilter = { q?: string; category?: Category; status?: Status };
-
-export async function listContent(filter: ContentFilter = {}): Promise<Content[]> {
-  const q = filter.q?.trim().toLowerCase();
-  return (await load()).contents
-    .filter(
-      (c) =>
-        (!filter.category || c.category === filter.category) &&
-        (!filter.status || c.status === filter.status) &&
-        (!q || [c.title, c.question, c.caption, ...c.hashtags].some((t) => t.toLowerCase().includes(q))),
-    )
-    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+export async function getNow(): Promise<Date> {
+  await requireAdmin();
+  return new Date();
 }
 
-export async function getContent(id: string): Promise<Content | undefined> {
-  return (await load()).contents.find((c) => c.id === id);
+export async function listContent(filter: queries.ContentFilter, page: number) {
+  return queries.listContent(await admin(), filter, page);
 }
 
-export async function listMedia(): Promise<MediaAsset[]> {
-  return [...(await load()).media].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+/** Cached per request, because a page and its title both need it. */
+export const getContent = cache(async (id: string) => queries.getContent(await admin(), id));
+
+export async function listForReview() {
+  return queries.listForReview(await admin());
 }
 
-export async function listActivity(limit: number): Promise<Activity[]> {
-  return (await load()).activity.slice(0, limit);
+export async function countContent() {
+  return queries.countContent(await admin());
+}
+
+export async function listRecent(take: number) {
+  return queries.listRecent(await admin(), take);
+}
+
+export async function listActivity(take: number) {
+  return queries.listActivity(await admin(), take);
+}
+
+export async function listEvents(month: string, timeZone: string) {
+  return queries.listEvents(await admin(), monthRange(month, timeZone));
+}
+
+export async function listUpcoming(take: number) {
+  return queries.listUpcoming(await admin(), take);
+}
+
+export async function listPublished() {
+  return queries.listPublished(await admin());
 }
