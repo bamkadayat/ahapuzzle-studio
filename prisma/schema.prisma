@@ -1,0 +1,238 @@
+// Enums are stored as text in SQLite and checked by Prisma.
+// All dates are stored in UTC. Time zones are applied only for display.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../server/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum ContentStatus {
+  IDEA
+  DRAFT
+  READY_FOR_REVIEW
+  APPROVED
+  SCHEDULED
+  PUBLISHED
+}
+
+enum Category {
+  VISUAL
+  QUIZ
+  LOGIC
+  OBSERVATION
+}
+
+enum PuzzleType {
+  MULTIPLE_CHOICE
+  OPEN_QUESTION
+  NUMBER_SEQUENCE
+  SPOT_THE_DIFFERENCE
+  FIND_THE_OBJECT
+  COUNTING
+  RIDDLE
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum MediaRole {
+  PUZZLE
+  ANSWER
+}
+
+enum ScheduleState {
+  ACTIVE
+  CANCELLED
+  COMPLETED
+}
+
+enum PublishMethod {
+  MANUAL
+  METRICOOL_API
+}
+
+model Admin {
+  /// Always 1, so a second account can't be created.
+  id           Int       @id @default(1)
+  email        String    @unique
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  sessions     Session[]
+}
+
+model Session {
+  /// SHA-256 of the cookie token. The token itself is never stored.
+  tokenHash String   @id
+  adminId   Int
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  admin     Admin    @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+}
+
+/// Failed sign-ins, used to slow down password guessing.
+model LoginAttempt {
+  id        Int      @id @default(autoincrement())
+  /// Keyed hash of the visitor's address, not the address itself.
+  clientKey String
+  createdAt DateTime @default(now())
+
+  @@index([clientKey, createdAt])
+  @@index([createdAt])
+}
+
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model Content {
+  id             String          @id @default(cuid())
+  title          String
+  category       Category
+  type           PuzzleType
+  question       String          @default("")
+  answer         String          @default("")
+  explanation    String          @default("")
+  difficulty     Difficulty      @default(EASY)
+  caption        String          @default("")
+  /// Space-separated, as typed.
+  hashtags       String          @default("")
+  status         ContentStatus   @default(IDEA)
+  approvedAt     DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  options        ContentOption[]
+  media          ContentMedia[]
+  scheduledPosts ScheduledPost[]
+  publishedPosts PublishedPost[]
+  activity       ActivityLog[]
+
+  @@index([status, updatedAt])
+  @@index([category, updatedAt])
+  @@index([updatedAt])
+}
+
+model ContentOption {
+  id        String  @id @default(cuid())
+  contentId String
+  position  Int
+  text      String
+  isCorrect Boolean @default(false)
+  content   Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  @@unique([contentId, position])
+}
+
+model MediaAsset {
+  id         String         @id @default(cuid())
+  storageKey String         @unique
+  url        String
+  fileName   String
+  fileType   String
+  width      Int
+  height     Int
+  sizeBytes  Int
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  usedBy     ContentMedia[]
+
+  @@index([createdAt])
+}
+
+/// One image per role. An image in use can't be deleted.
+model ContentMedia {
+  contentId String
+  mediaId   String
+  role      MediaRole  @default(PUZZLE)
+  content   Content    @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  media     MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@id([contentId, role])
+  @@index([mediaId])
+}
+
+model ScheduledPost {
+  id             String         @id @default(cuid())
+  contentId      String
+  network        String
+  scheduledAt    DateTime
+  /// The zone chosen when scheduling, kept for the record.
+  timeZone       String
+  state          ScheduleState  @default(ACTIVE)
+  method         PublishMethod  @default(MANUAL)
+  /// The exact caption that was confirmed.
+  caption        String
+  /// Blocks a double click or retry from creating a second post.
+  idempotencyKey String         @unique
+  /// The ID in Metricool, never mixed with our own IDs.
+  externalId     String?
+  lastError      String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  content        Content        @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  publishedPost  PublishedPost?
+
+  @@unique([method, externalId])
+  @@index([contentId, state])
+  @@index([state, scheduledAt])
+}
+
+/// Content with a published post can't be deleted, so results are never lost.
+model PublishedPost {
+  id              String          @id @default(cuid())
+  contentId       String
+  scheduledPostId String?         @unique
+  network         String
+  externalId      String?
+  url             String?
+  publishedAt     DateTime
+  createdAt       DateTime        @default(now())
+  content         Content         @relation(fields: [contentId], references: [id], onDelete: Restrict)
+  scheduledPost   ScheduledPost?  @relation(fields: [scheduledPostId], references: [id], onDelete: SetNull)
+  analytics       PostAnalytics[]
+
+  @@unique([network, externalId])
+  @@unique([network, url])
+  @@index([contentId])
+  @@index([publishedAt])
+}
+
+/// A dated snapshot. Null means unavailable; 0 means zero.
+model PostAnalytics {
+  id              String        @id @default(cuid())
+  publishedPostId String
+  recordedAt      DateTime      @default(now())
+  reach           Int?
+  views           Int?
+  reactions       Int?
+  comments        Int?
+  shares          Int?
+  publishedPost   PublishedPost @relation(fields: [publishedPostId], references: [id], onDelete: Cascade)
+
+  @@index([publishedPostId, recordedAt])
+}
+
+/// Stays after its content is deleted, so it keeps its own copy of the title.
+model ActivityLog {
+  id           String   @id @default(cuid())
+  action       String
+  contentId    String?
+  contentTitle String?
+  details      String?
+  createdAt    DateTime @default(now())
+  content      Content? @relation(fields: [contentId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([contentId])
+}
