@@ -2,6 +2,7 @@ import { Copy, Pencil } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DeleteButton } from "@/components/content/delete-button";
 import { StatusActions } from "@/components/content/status-actions";
 import { Thumbnail } from "@/components/content/thumbnail";
 import { WorkflowSteps } from "@/components/content/workflow-steps";
@@ -9,10 +10,9 @@ import { CategoryBadge, StatusBadge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
-import { PreviewAction } from "@/components/ui/preview-action";
 import { formatDateTime } from "@/lib/dates";
 import { DIFFICULTY_LABEL, PUZZLE_TYPE_LABEL } from "@/lib/domain";
-import { editRule } from "@/lib/workflow";
+import { DELETABLE, editRule } from "@/lib/workflow";
 import { getContent, getTimeZone } from "@/server/data/content";
 
 export async function generateMetadata({ params }: PageProps<"/content/[id]">): Promise<Metadata> {
@@ -41,9 +41,7 @@ export default async function ContentDetailPage({ params }: PageProps<"/content/
         <Link href={`/content/new?from=${content.id}`} className={buttonClass("secondary")}>
           <Copy aria-hidden className="size-4" /> Duplicate
         </Link>
-        <PreviewAction label="Delete" confirmLabel="Delete content" title={`Delete “${content.title}”?`} variant="secondary">
-          This can&apos;t be undone. Its image stays in the image library.
-        </PreviewAction>
+        {DELETABLE.includes(content.status) && <DeleteButton id={content.id} title={content.title} />}
       </PageHeader>
 
       <Card title="Status" action={<StatusBadge status={content.status} />}>

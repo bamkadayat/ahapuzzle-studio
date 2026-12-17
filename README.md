@@ -2,7 +2,7 @@
 
 Private content studio for AhaPuzzle: plan, review, schedule and track puzzles and quizzes.
 
-**Status:** Phase 4 of 9, in progress. Login works, and content can be created, edited and duplicated. Images, approval, scheduling and analytics are still previews.
+**Status:** Phase 4 of 9 is done. Login works, and content can be created, edited, duplicated and deleted. Images, approval, scheduling and analytics are still previews.
 
 ## Run it locally
 
@@ -85,7 +85,8 @@ If you're locked out, run `pnpm admin:setup`. It removes the block.
 
 - The server checks every field in `server/content/input.ts`. The limits in the form are only a convenience.
 - A save must name the version it started from. If that version is out of date, nothing is saved, so one tab can't overwrite another.
-- Editing approved content returns it to Draft. Scheduled and published content can't be edited.
+- Editing approved content returns it to Draft. Scheduled and published content can't be edited or deleted.
+- Deleting can't be undone. The activity log keeps the title.
 - A change and its activity record are saved together, or not at all.
 
 ## Checks
