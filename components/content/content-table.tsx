@@ -36,7 +36,7 @@ export function ContentTable({ items, timeZone }: { items: ContentSummary[]; tim
             <tr key={c.id}>
               <td className="py-3 pr-3">
                 <div className="flex items-center gap-3">
-                  <Thumbnail category={c.category} className="h-14 w-21 shrink-0" />
+                  <Thumbnail category={c.category} image={c.image} className="h-14 w-21 shrink-0" />
                   <div className="min-w-0">
                     <Link href={`/content/${c.id}`} className="font-semibold wrap-anywhere hover:underline">
                       {c.title}
