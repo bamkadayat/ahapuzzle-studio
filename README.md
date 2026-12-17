@@ -94,17 +94,19 @@ If you're locked out, run `pnpm admin:setup`. It removes the block.
 
 ChatGPT creates the content. Studio receives, reviews, approves, publishes and measures it, and never generates content itself.
 
-The import has its data model and server checks. Its screen comes next.
+1. In Studio, open **Content > Import from ChatGPT** and copy the instructions. Paste them into ChatGPT once per chat or project.
+2. Copy the block ChatGPT writes, paste it into Studio and select **Check**.
+3. Choose the items to keep and save them as drafts. Then add images and send them for review.
 
 - ChatGPT writes one JSON block in a fixed format (`lib/import-instructions.ts`). The server checks it with the editor's own rules.
 - Imports only add new drafts. They can't change, approve, schedule or publish anything.
 - A puzzle with the same question and answer gives a warning. Reworded puzzles aren't recognised.
 - The original from ChatGPT is kept unchanged in `ContentImport`, also after the draft is edited or deleted.
-- Reel scripts and video files have a place in the data model. Video upload isn't built yet.
+- Content is English or Norwegian, and a post or a Reel. Reel scripts can be edited. Video upload isn't built yet.
 
 ## Approval
 
-- Idea, Draft, Needs review, Approved. Each step needs a confirmed click, and the activity log records it.
+- Draft, Needs review, Approved. Each step needs a confirmed click, and the activity log records it.
 - Content needs a question or an image, an answer and a caption before it can be reviewed or approved. Multiple choice also needs two options.
 - An approval names the version on screen. If the text changed since, the approval is refused.
 - Editing approved content removes the approval.
