@@ -32,11 +32,17 @@ export default function StudioLayout({ children }: LayoutProps<"/">) {
                 <ChevronDown aria-hidden className="size-4" />
               </>
             }
-            items={[
-              { label: "Settings", href: "/settings" },
-              { label: "Log out", href: "/login" },
-            ]}
-          />
+            items={[{ label: "Settings", href: "/settings" }]}
+          >
+            <form action="/logout" method="post">
+              <button
+                type="submit"
+                className="flex min-h-10 w-full items-center rounded-lg px-3 text-sm font-medium hover:bg-olive/15 focus-visible:outline-olive!"
+              >
+                Log out
+              </button>
+            </form>
+          </Menu>
         </div>
       </header>
       <div className="flex">

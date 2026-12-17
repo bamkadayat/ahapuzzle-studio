@@ -9,11 +9,14 @@ export function Menu({
   trigger,
   triggerClassName,
   items,
+  children,
 }: {
   label: string;
   trigger: ReactNode;
   triggerClassName: string;
   items: { label: string; href: string }[];
+  /** Extra rows, such as a form button. */
+  children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -69,6 +72,7 @@ export function Menu({
               </Link>
             </li>
           ))}
+          {children && <li>{children}</li>}
         </ul>
       )}
     </div>
