@@ -1,0 +1,59 @@
+import { createHmac } from "node:crypto";
+
+export const SECRET = "app-secret-value";
+export const USER_TOKEN = "EAA-long-user-token";
+export const PAGE_TOKEN = "EAA-page-token";
+export const SETTINGS = {
+  META_APP_ID: "111",
+  META_APP_SECRET: SECRET,
+  META_REDIRECT_URI: "https://example.com/api/integrations/facebook/callback",
+  META_CONFIG_ID: "",
+  TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
+};
+
+type Call = { method: string; path: string; params: Record<string, string> };
+
+/** Behaves like the parts of the Graph API that the app uses. Change the fields to simulate trouble. */
+export function fakeMeta() {
+  const meta = {
+    calls: [] as Call[],
+    down: false,
+    scopes: ["pages_show_list", "pages_read_engagement", "pages_manage_posts"],
+    valid: true,
+    tokenApp: "111",
+    expiresAt: 0,
+    dataAccessExpiresAt: 0,
+    pages: [
+      { id: "900", name: "TheAhaSpot", tasks: ["CREATE_CONTENT", "MANAGE"], access_token: PAGE_TOKEN },
+      { id: "901", name: "Read only", tasks: ["ANALYZE"], access_token: "other" },
+    ],
+    fetch: async (input: string, init: RequestInit = {}): Promise<Response> => {
+      const url = new URL(input);
+      const params = Object.fromEntries(init.body ? new URLSearchParams(String(init.body)) : url.searchParams);
+      const path = url.pathname.replace(/^\/v[\d.]+\//, "");
+      meta.calls.push({ method: init.method ?? "GET", path, params });
+      if (meta.down) throw new TypeError("fetch failed");
+      const fail = (code: number, status = 400) => Response.json({ error: { message: `Refused ${params.access_token}`, code } }, { status });
+      if (path !== "oauth/access_token") {
+        const proof = createHmac("sha256", SECRET).update(params.access_token ?? "").digest("hex");
+        if (params.appsecret_proof !== proof) return fail(100);
+      }
+      if (path === "oauth/access_token") {
+        if (params.client_secret !== SECRET) return fail(1);
+        if (params.grant_type) return params.fb_exchange_token === "short" ? Response.json({ access_token: USER_TOKEN }) : fail(190);
+        return params.code === "good-code" && params.redirect_uri === SETTINGS.META_REDIRECT_URI ? Response.json({ access_token: "short" }) : fail(100);
+      }
+      if (path === "debug_token")
+        return Response.json({
+          data: { is_valid: meta.valid, app_id: meta.tokenApp, user_id: "555", scopes: meta.scopes, expires_at: meta.expiresAt, data_access_expires_at: meta.dataAccessExpiresAt },
+        });
+      if (path === "me/accounts") {
+        const withToken = params.fields.includes("access_token");
+        return Response.json({ data: meta.pages.map(({ access_token, ...page }) => (withToken ? { ...page, access_token } : page)) });
+      }
+      if (init.method === "DELETE" && path === "555/permissions") return Response.json({ success: true });
+      return fail(100);
+    },
+  };
+  return meta;
+}

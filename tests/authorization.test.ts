@@ -7,13 +7,14 @@ vi.mock("@/server/data/db", () => ({ db: () => (touched(), {}) }));
 // Nobody is signed in. The real requireAdmin redirects, which also throws.
 vi.mock("@/server/auth/session", () => ({
   getAdmin: async () => null,
+  getSessionHash: async () => null,
   requireAdmin: async () => {
     throw new Error("signed out");
   },
 }));
 
 const reads = await import("@/server/data/content");
-const actions = { ...(await import("@/server/content/actions")), ...(await import("@/server/media/actions")) };
+const actions = { ...(await import("@/server/content/actions")), ...(await import("@/server/media/actions")), ...(await import("@/server/facebook/actions")) };
 
 beforeEach(() => touched.mockClear());
 
@@ -28,4 +29,12 @@ describe("without a login", () => {
     expect(await (action as (request: unknown) => Promise<object>)({ anything: true })).toMatchObject({ ok: false, error: expect.stringContaining("signed out") });
     expect(touched).not.toHaveBeenCalled();
   });
+});
+
+it("sends a Facebook callback without a login to the sign-in page", async () => {
+  touched.mockClear();
+  const { GET } = await import("@/app/api/integrations/facebook/callback/route");
+  const response = await GET(new Request("https://example.com/api/integrations/facebook/callback?code=x&state=" + "s".repeat(43)));
+  expect(response.headers.get("location")).toBe("/login");
+  expect(touched).not.toHaveBeenCalled();
 });
