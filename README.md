@@ -2,7 +2,7 @@
 
 Private content studio for AhaPuzzle: plan, review, schedule and track puzzles and quizzes.
 
-**Status:** Phase 2 of 9. All screens work with sample data. Nothing is saved, and there is no login yet, so don't deploy this with real content.
+**Status:** Phase 3 of 9, in progress. All screens work with sample data. Nothing is saved, and there is no login yet, so don't deploy this with real content.
 
 ## Run it locally
 
@@ -19,7 +19,36 @@ Open http://localhost:3000.
 
 Copy `.env.example` to `.env.local` and fill in the values. `.env.local` is ignored by git. On Vercel, add the same names under the project's environment variables.
 
-The app doesn't read these values until Phase 3.
+| Name | Value |
+| --- | --- |
+| `TURSO_DATABASE_URL` | Your database URL, starting with `libsql://` |
+| `TURSO_AUTH_TOKEN` | A **database token**, created on the database's own page. An account API token doesn't work. |
+
+To work without Turso, set `TURSO_DATABASE_URL="file:./local.db"` and leave the token empty.
+
+## Database
+
+Create or update the tables:
+
+```sh
+pnpm db:migrate
+```
+
+Each migration runs once, and a failed one is undone completely.
+
+To change the schema:
+
+1. Edit `prisma/schema.prisma`.
+2. Write the SQL for the change to a new folder, such as `prisma/migrations/0002_name/migration.sql`:
+
+   ```sh
+   git show main:prisma/schema.prisma > /tmp/old.prisma
+   pnpm prisma migrate diff --from-schema /tmp/old.prisma --to-schema prisma/schema.prisma --script
+   ```
+
+3. Read the SQL, then run `pnpm test` and `pnpm db:migrate`.
+
+Never edit a migration that has already run. The first one contains two rules added by hand, so keep them if Prisma rebuilds the `Admin` or `ScheduledPost` table.
 
 ## Checks
 
