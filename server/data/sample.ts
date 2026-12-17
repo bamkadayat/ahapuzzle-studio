@@ -11,7 +11,7 @@ import type {
 } from "@/lib/domain";
 
 /**
- * Phase 2 sample data. Phase 3 replaces this file with Prisma queries.
+ * Sample data. Phase 4 replaces this file with Prisma queries.
  * Dates are relative to `now`, so the dashboard always looks current.
  */
 type Row = [

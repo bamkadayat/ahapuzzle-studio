@@ -2,13 +2,15 @@ import "server-only";
 import { connection } from "next/server";
 import { cache } from "react";
 import type { Activity, Category, Content, MediaAsset, Status } from "@/lib/domain";
+import { requireAdmin } from "@/server/auth/session";
 import { buildSampleData } from "./sample";
 
 /**
- * The only module pages use to read data. Phase 3 swaps the bodies for Prisma
- * queries and keeps these signatures.
+ * The only module pages use to read data. Phase 4 swaps the bodies for Prisma
+ * queries and keeps these signatures. Every read checks the session first.
  */
 const load = cache(async () => {
+  await requireAdmin();
   await connection();
   const now = new Date();
   return { now, ...buildSampleData(now) };
@@ -20,6 +22,7 @@ export async function getNow(): Promise<Date> {
 
 /** The zone stays UTC, and is labelled as such, until it is set in Settings. */
 export async function getTimeZone(): Promise<string> {
+  await requireAdmin();
   return "UTC";
 }
 

@@ -10,6 +10,7 @@
     "typecheck": "prisma generate && next typegen && tsc --noEmit",
     "test": "vitest run",
     "postinstall": "prisma generate",
+    "admin:setup": "node --env-file=.env.local scripts/setup-admin.mjs",
     "db:migrate": "node --env-file=.env.local scripts/migrate.mjs"
   },
   "dependencies": {
