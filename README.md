@@ -25,6 +25,7 @@ Copy `.env.example` to `.env.local` and fill in the values. `.env.local` is igno
 | Name | Value |
 | --- | --- |
 | `TURSO_DATABASE_URL` | Your database URL, starting with `libsql://` |
+| `CLIENT_IP_HEADER` | The header your host uses for the visitor's address. See `.env.example`. |
 | `TURSO_AUTH_TOKEN` | A **database token**, created on the database's own page. An account API token doesn't work. |
 
 To work without Turso, set `TURSO_DATABASE_URL="file:./local.db"` and leave the token empty.
@@ -53,6 +54,12 @@ To change the schema:
 
 Never edit a migration that has already run. The first one contains two rules added by hand, so keep them if Prisma rebuilds the `Admin` or `ScheduledPost` table.
 
+### Rules for queries
+
+- Use Prisma's methods, or the `$queryRaw` template with `${values}`. Never build SQL from strings. Lint blocks the unsafe methods.
+- Filter and sort on indexed columns, select only the columns you need, and limit every list.
+- Check a new query's plan in `tests/queries.test.ts`.
+
 ## Admin login
 
 There is one account and no public registration. Create it, or reset its password, with:
@@ -61,7 +68,18 @@ There is one account and no public registration. Create it, or reset its passwor
 pnpm admin:setup
 ```
 
-This asks for an email and a password, and signs out every device. Sessions last 12 hours, or 30 days with "Remember me". After 5 failed tries, sign-in is blocked for 15 minutes.
+This asks for an email and a password, and signs out every device. Sessions last 12 hours, or 30 days with "Remember me". After 5 wrong passwords in a row, that email is blocked for 5 hours. Devices that are already signed in stay signed in.
+
+### Security decisions
+
+- **Passwords** are hashed with scrypt at OWASP's recommended settings. Like Argon2id it is memory-hard, and it is built into Node.js, so it adds no dependency.
+- **The block is stored in the database**, so it holds across servers and restarts. One SQL statement counts the try and reads the block, so parallel guesses can't slip through.
+- **Unknown emails behave the same** as the real one: same messages, same delay, same block.
+- **Emails and addresses are stored as keyed hashes** in the login tables. The key is `TURSO_AUTH_TOKEN`, so changing that token also clears current blocks.
+- **A second limit covers each visitor address:** 20 failed tries in 15 minutes, whatever emails they use.
+- **Anyone who knows the admin email can trigger the block.** That is the cost of blocking by email, so keep the address private.
+
+If you're locked out, run `pnpm admin:setup`. It removes the block.
 
 ## Checks
 
