@@ -2,32 +2,42 @@
 
 import { TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useLayoutEffect, useRef, useState, useTransition } from "react";
-import { buttonClass } from "@/components/ui/button";
+import { useId, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { buttonClass, type ButtonVariant } from "@/components/ui/button";
 
 type Result = { ok: true } | { ok: false; error: string };
 
-/** Asks first, then runs a server action with the item's id. */
-export function DeleteButton({
-  id,
+/** Asks first, then runs a server action. Shows the reason if the server refuses. */
+export function ConfirmButton<Request>({
+  label,
+  accessibleLabel,
   title,
-  noun,
+  children,
+  confirmLabel = label,
+  busyLabel = "Saving…",
+  variant = "primary",
   action,
+  request,
   goTo,
 }: {
-  id: string;
+  label: string;
+  /** For a button that repeats in a list, such as "Delete cat.png". */
+  accessibleLabel?: string;
   title: string;
-  /** What is deleted, as in "Delete content". */
-  noun: string;
-  action: (request: { id: string }) => Promise<Result>;
-  /** Where to go afterwards, when the current page is about the deleted item. */
+  children: ReactNode;
+  confirmLabel?: string;
+  busyLabel?: string;
+  variant?: ButtonVariant;
+  action: (request: Request) => Promise<Result>;
+  request: Request;
+  /** Where to go afterwards, when the current page is about a deleted item. */
   goTo?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const router = useRouter();
   const [error, setError] = useState("");
-  const [deleting, startDeleting] = useTransition();
+  const [busy, startAction] = useTransition();
 
   // Next.js keeps a page after leaving it, so close the dialog on the way out.
   useLayoutEffect(() => {
@@ -37,16 +47,17 @@ export function DeleteButton({
 
   function confirm() {
     setError("");
-    startDeleting(async () => {
+    startAction(async () => {
       let result: Result;
       try {
-        result = await action({ id });
+        result = await action(request);
       } catch {
         result = { ok: false, error: "We couldn't reach the server. Check your connection, then try again." };
       }
       if (!result.ok) return setError(result.error);
       // Replaced, so the back button doesn't lead to the deleted page.
       if (goTo) router.replace(goTo);
+      ref.current?.close();
     });
   }
 
@@ -54,14 +65,14 @@ export function DeleteButton({
     <>
       <button
         type="button"
-        className={buttonClass("secondary")}
-        aria-label={goTo ? undefined : `Delete ${title}`}
+        className={buttonClass(variant)}
+        aria-label={accessibleLabel}
         onClick={() => {
           setError("");
           ref.current?.showModal();
         }}
       >
-        Delete
+        {label}
       </button>
       <dialog
         ref={ref}
@@ -69,9 +80,9 @@ export function DeleteButton({
         className="m-auto w-[min(30rem,calc(100vw-2rem))] rounded-2xl border bg-cornsilk p-6 text-left text-forest backdrop:bg-forest/60"
       >
         <h2 id={titleId} className="text-xl font-bold wrap-anywhere">
-          Delete “{title}”?
+          {title}
         </h2>
-        <p className="mt-2 text-sm leading-relaxed">This can&apos;t be undone.</p>
+        <div className="mt-2 text-sm leading-relaxed">{children}</div>
         <div role="alert">
           {error && (
             <p className="mt-4 flex gap-2 rounded-xl border border-copper p-3 text-sm font-medium">
@@ -84,8 +95,8 @@ export function DeleteButton({
           <button type="button" className={buttonClass("secondary")} onClick={() => ref.current?.close()}>
             Cancel
           </button>
-          <button type="button" disabled={deleting} className={buttonClass()} onClick={confirm}>
-            {deleting ? "Deleting…" : `Delete ${noun}`}
+          <button type="button" disabled={busy} className={buttonClass()} onClick={confirm}>
+            {busy ? busyLabel : confirmLabel}
           </button>
         </div>
       </dialog>

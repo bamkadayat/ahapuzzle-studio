@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ImageUpload } from "@/components/media/image-upload";
 import { StoredImage } from "@/components/media/stored-image";
 import { buttonClass } from "@/components/ui/button";
-import { DeleteButton } from "@/components/ui/delete-button";
+import { ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
@@ -60,7 +60,18 @@ export default async function ImagesPage({ searchParams }: PageProps<"/images">)
                       Use in new content
                     </Link>
                     {image.usedIn.length === 0 && (
-                      <DeleteButton id={image.id} title={image.fileName} noun="image" action={deleteImageAction} />
+                      <ConfirmButton
+                        label="Delete"
+                        accessibleLabel={`Delete ${image.fileName}`}
+                        title={`Delete “${image.fileName}”?`}
+                        confirmLabel="Delete image"
+                        busyLabel="Deleting…"
+                        variant="secondary"
+                        action={deleteImageAction}
+                        request={{ id: image.id }}
+                      >
+                        This can&apos;t be undone.
+                      </ConfirmButton>
                     )}
                   </div>
                 </div>
