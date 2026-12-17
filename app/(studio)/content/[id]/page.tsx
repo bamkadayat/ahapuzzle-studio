@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActivityList } from "@/components/content/activity-list";
+import { ScriptView } from "@/components/content/script-view";
 import { StatusActions } from "@/components/content/status-actions";
 import { LargeImage } from "@/components/content/thumbnail";
 import { WorkflowSteps } from "@/components/content/workflow-steps";
@@ -12,10 +13,10 @@ import { Card } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatDateTime } from "@/lib/dates";
-import { DIFFICULTY_LABEL, PUZZLE_TYPE_LABEL } from "@/lib/domain";
+import { DIFFICULTY_LABEL, FORMAT_LABEL, LANGUAGE_LABEL, PUZZLE_TYPE_LABEL } from "@/lib/domain";
 import { DELETABLE, editRule } from "@/lib/workflow";
 import { deleteContentAction } from "@/server/content/actions";
-import { getContent, getTimeZone, listContentActivity } from "@/server/data/content";
+import { getContent, getOriginal, getTimeZone, listContentActivity } from "@/server/data/content";
 
 export async function generateMetadata({ params }: PageProps<"/content/[id]">): Promise<Metadata> {
   const content = await getContent((await params).id);
@@ -24,7 +25,12 @@ export async function generateMetadata({ params }: PageProps<"/content/[id]">): 
 
 export default async function ContentDetailPage({ params }: PageProps<"/content/[id]">) {
   const { id } = await params;
-  const [content, timeZone, activity] = await Promise.all([getContent(id), getTimeZone(), listContentActivity(id)]);
+  const [content, timeZone, activity, original] = await Promise.all([
+    getContent(id),
+    getTimeZone(),
+    listContentActivity(id),
+    getOriginal(id),
+  ]);
   if (!content) notFound();
 
   const dates = [
@@ -73,7 +79,8 @@ export default async function ContentDetailPage({ params }: PageProps<"/content/
             <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
               <CategoryBadge category={content.category} />
               <span>
-                {PUZZLE_TYPE_LABEL[content.type]} · {DIFFICULTY_LABEL[content.difficulty]}
+                {PUZZLE_TYPE_LABEL[content.type]} · {DIFFICULTY_LABEL[content.difficulty]} ·{" "}
+                {LANGUAGE_LABEL[content.language]} · {FORMAT_LABEL[content.format]}
               </span>
             </div>
             <h3 className="text-sm font-semibold">Question</h3>
@@ -93,6 +100,11 @@ export default async function ContentDetailPage({ params }: PageProps<"/content/
             <h3 className="mt-5 text-sm font-semibold">Explanation</h3>
             <p className="mt-1">{content.explanation || "Not written yet"}</p>
           </Card>
+          {content.format === "REEL" && (
+            <Card title="Reel script">
+              {content.script ? <ScriptView script={content.script} /> : <p className="text-sm">Not written yet</p>}
+            </Card>
+          )}
           <Card title="Caption">
             <p className="text-sm whitespace-pre-line">{content.caption || "Not written yet"}</p>
             {content.hashtags && <p className="mt-3 text-sm font-semibold text-olive">{content.hashtags}</p>}
@@ -121,6 +133,15 @@ export default async function ContentDetailPage({ params }: PageProps<"/content/
           <Card title="History">
             <ActivityList items={activity} timeZone={timeZone} showTitle={false} />
           </Card>
+          {original && (
+            <Card title="Original from ChatGPT">
+              <details className="text-sm">
+                <summary className="cursor-pointer rounded-lg py-2 font-semibold text-olive">Show what ChatGPT sent</summary>
+                <p className="mt-2">Your edits don&apos;t change this copy.</p>
+                <pre className="mt-3 max-h-96 overflow-auto rounded-xl border p-3 text-xs wrap-anywhere whitespace-pre-wrap">{original}</pre>
+              </details>
+            </Card>
+          )}
         </div>
       </div>
     </>

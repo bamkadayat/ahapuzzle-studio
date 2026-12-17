@@ -9,7 +9,7 @@ import { takeStepAction } from "@/server/content/actions";
 
 type Post = Pick<
   Content,
-  "id" | "title" | "status" | "updatedAt" | "type" | "question" | "options" | "answer" | "caption" | "hashtags" | "image"
+  "id" | "title" | "format" | "script" | "status" | "updatedAt" | "type" | "question" | "options" | "answer" | "caption" | "hashtags" | "image"
 >;
 
 function DateTimeField({ id, timeZone }: { id: string; timeZone: string }) {
@@ -70,7 +70,7 @@ export function StatusActions({ content, timeZone }: { content: Post; timeZone: 
           busyLabel="Approving…"
           {...step("APPROVED")}
         >
-          Approving does not schedule or publish it. Check the final text:
+          Solve the puzzle yourself first, because Studio doesn&apos;t check the answer. Approving does not schedule or publish it.
           <FinalPost content={content} />
         </ConfirmButton>
       )}

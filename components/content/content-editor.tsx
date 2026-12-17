@@ -3,7 +3,7 @@
 import { Plus, Trash2, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { inputClass, labelClass } from "@/components/ui/field";
@@ -15,22 +15,32 @@ import {
   CATEGORY_LABEL,
   DIFFICULTIES,
   DIFFICULTY_LABEL,
+  FORMATS,
+  FORMAT_LABEL,
+  LANGUAGES,
+  LANGUAGE_LABEL,
   PUZZLE_TYPES,
   PUZZLE_TYPE_LABEL,
   type Content,
   type ContentOption,
+  type ReelScript,
 } from "@/lib/domain";
 import { createContentAction, updateContentAction, type SaveResult } from "@/server/content/actions";
+import { Field, FieldError } from "./form-field";
+import { ScriptFields } from "./script-fields";
 import { LargeImage } from "./thumbnail";
 
 type Draft = Pick<
   Content,
-  "title" | "category" | "type" | "question" | "answer" | "explanation" | "difficulty" | "caption" | "hashtags" | "options" | "image"
->;
+  "title" | "category" | "type" | "question" | "answer" | "explanation" | "difficulty" | "caption" | "hashtags" | "options" | "image" | "format" | "language"
+> & { script: ReelScript };
 
 function toDraft(source?: Content, copy = false, image: ImageRef | null = null): Draft {
   return {
     title: source ? (copy ? `${source.title.slice(0, LIMITS.title - 7)} (copy)` : source.title) : "",
+    format: source?.format ?? "POST",
+    language: source?.language ?? "EN",
+    script: source?.script ?? { hook: "", scenes: [] },
     category: source?.category ?? "VISUAL",
     type: source?.type ?? "MULTIPLE_CHOICE",
     question: source?.question ?? "",
@@ -49,31 +59,6 @@ function padOptions(options: ContentOption[]): ContentOption[] {
   const missing = Math.max(0, MIN_OPTIONS - options.length);
   const padded = [...options, ...Array.from({ length: missing }, () => ({ text: "", isCorrect: false }))];
   return padded.some((o) => o.isCorrect) ? padded : padded.map((o, i) => ({ ...o, isCorrect: i === 0 }));
-}
-
-function FieldError({ id, children }: { id: string; children?: string }) {
-  return (
-    children && (
-      <p id={id} className="mt-1.5 flex gap-1.5 text-sm font-medium">
-        <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-copper" /> {children}
-      </p>
-    )
-  );
-}
-
-type Control = { id: string; "aria-invalid"?: true; "aria-describedby"?: string };
-
-function Field({ label, error, children }: { label: string; error?: string; children: (control: Control) => ReactNode }) {
-  const id = useId();
-  return (
-    <div>
-      <label htmlFor={id} className={labelClass}>
-        {label}
-      </label>
-      {children(error ? { id, "aria-invalid": true, "aria-describedby": `${id}-error` } : { id })}
-      <FieldError id={`${id}-error`}>{error}</FieldError>
-    </div>
-  );
 }
 
 export function ContentEditor({
@@ -109,7 +94,7 @@ export function ContentEditor({
     [source, copy, image],
   );
 
-  function save(status: "IDEA" | "DRAFT") {
+  function save() {
     setProblem(null);
     const { image: chosen, ...fields } = draft;
     const content = { ...fields, imageId: chosen?.id ?? null };
@@ -117,7 +102,7 @@ export function ContentEditor({
       let result: SaveResult;
       try {
         result = isNew
-          ? await createContentAction({ status, content })
+          ? await createContentAction({ content })
           : await updateContentAction({ id: source.id, version: source.updatedAt, content });
       } catch {
         result = { ok: false, error: "We couldn't reach the server. Check your connection, then try again." };
@@ -143,8 +128,7 @@ export function ContentEditor({
       method="post"
       onSubmit={(e) => {
         e.preventDefault();
-        // Enter in a text field saves too. A new idea needs its own button.
-        save("DRAFT");
+        save();
       }}
       className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
     >
@@ -152,6 +136,30 @@ export function ContentEditor({
         <Card title="Puzzle">
           <div className="grid gap-4">
             <Field label="Title" error={problem?.fields?.title}>{(control) => <input {...control} required {...text("title")} />}</Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Language">
+                {(control) => (
+                  <select {...control} value={draft.language} onChange={(e) => set("language", e.target.value as Draft["language"])} className={inputClass}>
+                    {LANGUAGES.map((l) => (
+                      <option key={l} value={l}>
+                        {LANGUAGE_LABEL[l]}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+              <Field label="Format">
+                {(control) => (
+                  <select {...control} value={draft.format} onChange={(e) => set("format", e.target.value as Draft["format"])} className={inputClass}>
+                    {FORMATS.map((f) => (
+                      <option key={f} value={f}>
+                        {FORMAT_LABEL[f]}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+            </div>
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="Category">
                 {(control) => (
@@ -245,6 +253,11 @@ export function ContentEditor({
             <Field label="Explanation" error={problem?.fields?.explanation}>{(control) => <textarea {...control} rows={3} {...text("explanation")} />}</Field>
           </div>
         </Card>
+        {draft.format === "REEL" && (
+          <Card title="Reel script">
+            <ScriptFields value={draft.script} onChange={(script) => set("script", script)} error={problem?.fields?.script} />
+          </Card>
+        )}
         <Card title="Image">
           <ImagePicker choices={choices} value={draft.image} onChange={(chosen) => set("image", chosen)} error={problem?.fields?.imageId} />
         </Card>
@@ -267,11 +280,6 @@ export function ContentEditor({
             <button type="submit" disabled={saving} className={buttonClass()}>
               {saving ? "Saving…" : isNew ? "Save draft" : "Save changes"}
             </button>
-            {isNew && (
-              <button type="button" disabled={saving} onClick={() => save("IDEA")} className={buttonClass("secondary")}>
-                Save as idea
-              </button>
-            )}
             <Link href={cancelHref} className={buttonClass("secondary")}>
               Cancel
             </Link>
