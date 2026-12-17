@@ -36,10 +36,10 @@ export default async function EditContentPage({ params }: PageProps<"/content/[i
       <PageHeader title="Edit content" description={content.title} />
       {rule === "returns-to-draft" && (
         <p className="mb-5 rounded-xl border border-copper p-4 text-sm font-medium">
-          This content is approved. Saving a change returns it to Draft, and it will need approval again.
+          This content is approved. Saving returns it to Draft, and it will need approval again.
         </p>
       )}
-      <ContentEditor key={content.id} source={content} cancelHref={href} />
+      <ContentEditor key={content.updatedAt.getTime()} source={content} cancelHref={href} />
     </>
   );
 }
