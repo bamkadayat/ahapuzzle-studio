@@ -32,7 +32,7 @@ export async function createContentAction(request: unknown): Promise<SaveResult>
   const parsed = CreateRequest.safeParse(request);
   if (!parsed.success) return invalid(parsed.error);
   return save(async () => {
-    const result = await createContent(db(), parsed.data.content, parsed.data.status);
+    const result = await createContent(db(), parsed.data.content);
     return typeof result === "string" ? { ok: false, error: REFUSED[result] } : { ok: true, id: result.id };
   });
 }

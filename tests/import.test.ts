@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { IMPORT_INSTRUCTIONS } from "@/lib/import-instructions";
 import { fingerprint } from "@/server/content/fingerprint";
 import { ContentInput } from "@/server/content/input";
+import { getOriginal } from "@/server/content/queries";
 import { createContent, updateContent } from "@/server/content/service";
 import { readImport } from "@/server/import/format";
 import { previewImport, saveImport } from "@/server/import/service";
@@ -186,7 +187,7 @@ describe("saving", () => {
     expect(await duplicateOf(again)).toEqual({ where: "studio", contentId: id, title: "Largest planet", status: "DRAFT" });
 
     const { updatedAt: version } = await t.prisma.content.findUniqueOrThrow({ where: { id } });
-    const edited = ContentInput.parse({ ...item(), category: "QUIZ", type: "RIDDLE", difficulty: "EASY", title: "Mine", question: "My own words", hashtags: "", imageId: null, options: [] });
+    const edited = ContentInput.parse({ ...item(), format: "POST", language: "EN", script: null, category: "QUIZ", type: "RIDDLE", difficulty: "EASY", title: "Mine", question: "My own words", hashtags: "", imageId: null, options: [] });
     expect(await updateContent(t.prisma, { id, version, content: edited })).toBeNull();
     expect(await duplicateOf(again)).toMatchObject({ where: "studio", title: "Mine" });
     expect(await save(again)).toBe("duplicate");
@@ -199,20 +200,21 @@ describe("saving", () => {
     expect(await duplicateOf(again)).toEqual({ where: "deleted" });
   });
 
-  it("keeps a reel's script, language and origin when its text is edited", async () => {
+  it("keeps the origin and original of an edited reel", async () => {
     const [id] = await saved(block(reel));
     const { updatedAt: version } = await t.prisma.content.findUniqueOrThrow({ where: { id } });
-    const edited = ContentInput.parse({ ...item(), category: "LOGIC", type: "RIDDLE", difficulty: "EASY", title: "Ny", hashtags: "", imageId: null, options: [] });
+    const edited = ContentInput.parse({ ...item(), format: "REEL", language: "NO", script: { hook: "Ny hook", scenes: [] }, category: "LOGIC", type: "RIDDLE", difficulty: "EASY", title: "Ny", hashtags: "", imageId: null, options: [] });
     expect(await updateContent(t.prisma, { id, version, content: edited })).toBeNull();
     const [row] = await all();
-    expect(row).toMatchObject({ title: "Ny", format: "REEL", language: "NO", origin: "CHATGPT", script: { hook: "Klarer du den?" } });
-    expect(row.script!.scenes).toHaveLength(2);
-    expect(JSON.parse(row.imported!.original).title).toBe("Gåte");
+    expect(row).toMatchObject({ title: "Ny", format: "REEL", language: "NO", origin: "CHATGPT", script: { hook: "Ny hook", scenes: [] } });
+    expect(JSON.parse(row.imported!.original)).toMatchObject({ title: "Gåte", script: { hook: "Klarer du den?" } });
+    expect(JSON.parse((await getOriginal(t.prisma, id))!).title).toBe("Gåte");
+    expect(await getOriginal(t.prisma, "nope")).toBeNull();
   });
 
   it("also finds manual content, and repeats inside one paste", async () => {
-    const manual = ContentInput.parse({ ...item(), category: "QUIZ", type: "RIDDLE", difficulty: "EASY", hashtags: "", imageId: null, options: [] });
-    await createContent(t.prisma, manual, "DRAFT");
+    const manual = ContentInput.parse({ ...item(), format: "POST", language: "EN", script: null, category: "QUIZ", type: "RIDDLE", difficulty: "EASY", hashtags: "", imageId: null, options: [] });
+    await createContent(t.prisma, manual);
     expect(await duplicateOf(block(item()))).toMatchObject({ where: "studio", title: "Largest planet" });
     const other = item({ question: "Another?" });
     expect(await duplicateOf(block(other, item({ title: "B", question: "another" })), 1)).toEqual({ where: "paste", position: 0 });

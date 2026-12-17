@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { LIMITS, MAX_OPTIONS } from "@/lib/content-limits";
+import { LIMITS, MAX_OPTIONS, MAX_SCENE_SECONDS, MAX_SCENES } from "@/lib/content-limits";
 import { APPROVAL_STEPS } from "@/lib/workflow";
-import { CATEGORIES, DIFFICULTIES, PUZZLE_TYPES } from "@/lib/domain";
+import { CATEGORIES, DIFFICULTIES, FORMATS, LANGUAGES, PUZZLE_TYPES } from "@/lib/domain";
 
 const text = (max: number) => z.string().trim().max(max, `Use ${max} characters or fewer.`);
 
@@ -29,10 +29,30 @@ const Options = z
   .transform((options) => options.filter((o) => o.text))
   .refine((options) => !options.length || options.filter((o) => o.isCorrect).length === 1, "Mark one option with text as correct.");
 
+const Scene = z.object({
+  narration: text(LIMITS.narration),
+  onScreenText: text(LIMITS.onScreenText),
+  visual: text(LIMITS.visual),
+  seconds: z
+    .number("Enter the seconds as a number.")
+    .positive("Use more than 0 seconds.")
+    .max(MAX_SCENE_SECONDS, `Use ${MAX_SCENE_SECONDS} seconds or fewer per scene.`)
+    .nullable(),
+});
+
+/** Empty scenes are dropped, and an empty script counts as none. */
+const Script = z
+  .object({ hook: text(LIMITS.hook), scenes: z.array(Scene).max(MAX_SCENES, `Use ${MAX_SCENES} scenes or fewer.`) })
+  .transform(({ hook, scenes }) => ({ hook, scenes: scenes.filter((s) => s.narration || s.onScreenText || s.visual) }))
+  .transform((script) => (script.hook || script.scenes.length ? script : null))
+  .nullable();
+
 /** Only the title is required, because a draft can be unfinished. */
 export const ContentInput = z
   .object({
     title: text(LIMITS.title).min(1, "Enter a title."),
+    format: z.enum(FORMATS),
+    language: z.enum(LANGUAGES),
     category: z.enum(CATEGORIES),
     type: z.enum(PUZZLE_TYPES),
     difficulty: z.enum(DIFFICULTIES),
@@ -43,7 +63,9 @@ export const ContentInput = z
     hashtags: Hashtags,
     imageId: z.string().min(1).max(64).nullable(),
     options: z.unknown(),
+    script: Script,
   })
+  .transform((input) => (input.format === "REEL" ? input : { ...input, script: null }))
   .transform((input, ctx) => {
     // Other puzzle types have no options, so hidden ones are dropped instead of checked.
     if (input.type !== "MULTIPLE_CHOICE") return { ...input, options: [] };
@@ -56,7 +78,7 @@ export type ContentInput = z.output<typeof ContentInput>;
 
 const Id = z.string().min(1).max(64);
 
-export const CreateRequest = z.object({ status: z.enum(["IDEA", "DRAFT"]), content: ContentInput });
+export const CreateRequest = z.object({ content: ContentInput });
 export const DeleteRequest = z.object({ id: Id });
 export const StepRequest = z.object({ id: Id, version: z.coerce.date(), to: z.enum(APPROVAL_STEPS) });
 export const UpdateRequest = z.object({ id: Id, version: z.coerce.date(), content: ContentInput });

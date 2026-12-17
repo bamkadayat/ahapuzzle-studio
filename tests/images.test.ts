@@ -30,6 +30,9 @@ afterEach(() => void (vi.unstubAllEnvs(), vi.unstubAllGlobals()));
 
 const input = (imageId: string | null) =>
   ContentInput.parse({
+    format: "POST",
+    language: "EN",
+    script: null,
     title: "Puzzle", category: "VISUAL", type: "RIDDLE", difficulty: "EASY",
     question: "", answer: "", explanation: "", caption: "", hashtags: "", options: [], imageId,
   });
@@ -38,7 +41,7 @@ async function addImage(storageKey = KEY) {
   return (await saveImage(t.prisma, { storageKey, fileName: "cat.png" }))!;
 }
 async function addContent(imageId: string | null) {
-  const result = await createContent(t.prisma, input(imageId), "DRAFT");
+  const result = await createContent(t.prisma, input(imageId));
   if (typeof result === "string") throw new Error(result);
   return (await getContent(t.prisma, result.id))!;
 }
@@ -124,7 +127,7 @@ describe("images in content", () => {
   });
 
   it("saves nothing when the chosen image was deleted", async () => {
-    expect(await createContent(t.prisma, input("gone"), "DRAFT")).toBe("no-image");
+    expect(await createContent(t.prisma, input("gone"))).toBe("no-image");
     expect(await t.prisma.content.count()).toBe(0);
     const { id, updatedAt: version } = await addContent(null);
     expect(await updateContent(t.prisma, { id, version, content: { ...input("gone"), title: "Changed" } })).toBe("no-image");

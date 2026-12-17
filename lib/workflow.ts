@@ -40,12 +40,13 @@ export function canStep(from: Status, to: ApprovalStep): boolean {
 
 /** What content still needs before it can be reviewed or approved, as in "an answer". */
 export function missingForReview(
-  c: Pick<Content, "type" | "question" | "answer" | "caption" | "options" | "image">,
+  c: Pick<Content, "format" | "script" | "type" | "question" | "answer" | "caption" | "options" | "image">,
 ): string[] {
   const missing: string[] = [];
   if (!c.question && !c.image) missing.push("a question or an image");
   if (c.type === "MULTIPLE_CHOICE" && c.options.length < 2) missing.push("at least two options");
   if (!c.answer) missing.push("an answer");
+  if (c.format === "REEL" && !c.script?.scenes.length) missing.push("a script with at least one scene");
   if (!c.caption) missing.push("a caption");
   return missing;
 }
