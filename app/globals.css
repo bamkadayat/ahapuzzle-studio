@@ -56,3 +56,20 @@
     }
   }
 }
+
+/* Native controls paint a white box, which is not a brand colour. */
+@layer components {
+  .check,
+  .radio {
+    @apply size-5 shrink-0 cursor-pointer appearance-none border-2 border-forest/70;
+  }
+  .check {
+    @apply rounded-md bg-center bg-no-repeat checked:border-olive checked:bg-olive;
+  }
+  .check:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fefae0' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+  }
+  .radio {
+    @apply rounded-full checked:border-6 checked:border-olive;
+  }
+}

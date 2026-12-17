@@ -88,7 +88,7 @@ export function Artwork({
           textAnchor="middle"
           dominantBaseline="middle"
           className="fill-forest font-bold"
-          fontSize={Math.min(24, 170 / text.length)}
+          fontSize={Math.min(24, 210 / text.length)}
         >
           {text}
         </text>

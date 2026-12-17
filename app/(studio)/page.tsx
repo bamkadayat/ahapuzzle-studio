@@ -64,7 +64,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
     <>
       <PageHeader title="Dashboard" description="Your content at a glance." />
 
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-6">
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 min-[87.5rem]:grid-cols-6">
         {stats.map(({ label, value, note, icon: Icon, href, tint }) => (
           <li key={label}>
             <Link href={href} className={`flex h-full items-start gap-3 rounded-2xl border p-4 hover:border-olive ${tint}`}>

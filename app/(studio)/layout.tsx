@@ -40,8 +40,8 @@ export default function StudioLayout({ children }: LayoutProps<"/">) {
         </div>
       </header>
       <div className="flex">
-        <aside className="on-dark sticky top-18 hidden h-[calc(100dvh-4.5rem)] w-60 shrink-0 overflow-y-auto bg-forest p-4 pt-8 lg:block">
-          <nav aria-label="Main">
+        <aside className="on-dark hidden min-h-[calc(100dvh-4.5rem)] w-60 shrink-0 bg-forest lg:block">
+          <nav aria-label="Main" className="sticky top-18 max-h-[calc(100dvh-4.5rem)] overflow-y-auto p-4 pt-8">
             <Suspense>
               <NavLinks />
             </Suspense>
