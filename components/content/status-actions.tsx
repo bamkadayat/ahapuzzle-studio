@@ -13,7 +13,7 @@ import { takeStepAction } from "@/server/content/actions";
 
 type Post = Pick<
   Content,
-  "id" | "title" | "category" | "format" | "script" | "status" | "updatedAt" | "type" | "question" | "options" | "answer" | "caption" | "hashtags" | "image"
+  "id" | "title" | "category" | "format" | "script" | "status" | "updatedAt" | "type" | "question" | "options" | "answer" | "caption" | "hashtags" | "image" | "video"
 >;
 
 function DateTimeField({ id, timeZone }: { id: string; timeZone: string }) {
