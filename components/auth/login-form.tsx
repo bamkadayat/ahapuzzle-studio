@@ -14,17 +14,17 @@ export function LoginForm() {
   const [showHelp, setShowHelp] = useState(false);
 
   return (
-    <form action={action} className="mt-8 grid gap-5">
+    <form action={action} className="mt-8 grid gap-5 text-base">
       <div role="alert">
         {state.error && !pending && (
-          <p className="flex gap-2 rounded-xl border border-copper p-3 text-sm font-semibold">
+          <p className="flex gap-2 rounded-xl border border-copper p-3 font-semibold">
             <TriangleAlert aria-hidden className="size-5 shrink-0" />
             {state.error}
           </p>
         )}
       </div>
       <div>
-        <label htmlFor="email" className={labelClass}>
+        <label htmlFor="email" className={`${labelClass} text-base!`}>
           Email
         </label>
         <div className="relative">
@@ -37,12 +37,12 @@ export function LoginForm() {
             required
             maxLength={254}
             defaultValue={state.email}
-            className={`${inputClass} min-h-13 pl-12!`}
+            className={`${inputClass} min-h-13 pl-12! sm:text-base!`}
           />
         </div>
       </div>
       <div>
-        <label htmlFor="password" className={labelClass}>
+        <label htmlFor="password" className={`${labelClass} text-base!`}>
           Password
         </label>
         <div className="relative">
@@ -54,7 +54,7 @@ export function LoginForm() {
             autoComplete="current-password"
             required
             maxLength={200}
-            className={`${inputClass} min-h-13 px-12!`}
+            className={`${inputClass} min-h-13 px-12! sm:text-base!`}
           />
           <button
             type="button"
@@ -66,7 +66,7 @@ export function LoginForm() {
           </button>
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
+      <div className="flex flex-wrap items-center justify-between gap-2 font-medium">
         <label className="flex min-h-11 cursor-pointer items-center gap-3">
           <input type="checkbox" name="remember" className="check" />
           Remember me
@@ -81,7 +81,7 @@ export function LoginForm() {
         </button>
       </div>
       {showHelp && (
-        <p className="flex gap-2 rounded-xl bg-clay/30 p-3 text-sm font-medium">
+        <p className="flex gap-2 rounded-xl bg-clay/30 p-3 font-medium">
           <Info aria-hidden className="size-5 shrink-0" />
           <span>
             Run <code className="font-bold">pnpm admin:setup</code> in the project folder to set a new password.
