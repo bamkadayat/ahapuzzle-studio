@@ -39,11 +39,20 @@ const metricsOf = async (title: string) => (await listPublished(t.prisma)).find(
 describe("analytics from Facebook", () => {
   it("stores each post's and Reel's numbers", async () => {
     await published("900_1");
-    await published("reel1", "REEL");
+    // A Reel is stored by its video's ID; its numbers come from its post.
+    meta.reels.push({ id: "reel7", uploaded: true, processed: true, finish: { video_state: "PUBLISHED" } });
+    await published("reel7", "REEL");
     expect(await refresh()).toEqual({ updated: 2, stale: 0 });
     expect(await metricsOf("900_1")).toEqual({ reach: 250, views: 400, reactions: 12, comments: 3, shares: 2 });
-    // Facebook gives no share count for Reels: unknown, not 0.
-    expect(await metricsOf("reel1")).toEqual({ reach: 250, views: 400, reactions: 12, comments: 3, shares: null });
+    expect(await metricsOf("reel7")).toEqual({ reach: 250, views: 400, reactions: 12, comments: 3, shares: 2 });
+    expect(meta.calls.some((c) => c.path === "900_7/insights")).toBe(true);
+  });
+
+  it("leaves a Reel's numbers unknown when Facebook gives no post for it", async () => {
+    meta.reels.push({ id: "reel8", uploaded: true, processed: true });
+    await published("reel8", "REEL");
+    await refresh();
+    expect(await metricsOf("reel8")).toEqual({ reach: null, views: null, reactions: null, comments: null, shares: null });
   });
 
   it("keeps a number Facebook doesn't give as unknown, never 0", async () => {

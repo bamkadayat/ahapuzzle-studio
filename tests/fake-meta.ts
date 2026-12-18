@@ -124,10 +124,11 @@ export function fakeMeta() {
             ...(n.shares && { shares: { count: n.shares } }),
           });
         }
-        const names = numbersOf[3] === "video_insights" ? { views: "blue_reels_play_count", reach: "post_impressions_unique" } : { views: "post_media_view", reach: "post_total_media_view_unique" };
+        const names = { views: "post_media_view", reach: "post_total_media_view_unique" };
+        // Like the real Page, the same name also comes for one day, before the lifetime number.
         const data = Object.entries(names).flatMap(([k, name]) => {
           const v = n[k as "views" | "reach"];
-          return v === undefined ? [] : [{ name, period: "lifetime", values: [{ value: v }] }];
+          return v === undefined ? [] : [{ name, period: "day", values: [{ value: 0 }] }, { name, period: "lifetime", values: [{ value: v }] }];
         });
         return Response.json({ data });
       }
@@ -199,6 +200,7 @@ export function fakeMeta() {
         const done = reel.processed && reel.finish;
         const scheduledAt = reel.finish?.scheduled_publish_time;
         const isPublished = Boolean(done && (reel.finish!.video_state === "PUBLISHED" || meta.live.includes(reel.id)));
+        if (params.fields === "post_id") return Response.json({ id: reel.id, ...(reel.finish && { post_id: `${reel.id.slice(4)}` }) });
         return Response.json({
           id: reel.id,
           status: {

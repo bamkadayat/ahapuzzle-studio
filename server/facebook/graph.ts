@@ -280,12 +280,15 @@ export type Numbers = { reach: number | null; views: number | null; reactions: n
 const Count = z.object({ summary: z.object({ total_count: z.number() }) }).optional();
 const PostCounts = z.object({ reactions: Count, comments: Count, shares: z.object({ count: z.number() }).optional() });
 const Insights = z.object({
-  data: z.array(z.object({ name: z.string(), values: z.array(z.object({ value: z.union([z.number(), z.record(z.string(), z.number())]) })) })),
+  data: z.array(z.object({ name: z.string(), period: z.string().optional(), values: z.array(z.object({ value: z.union([z.number(), z.record(z.string(), z.number())]) })) })),
 });
 
-/** A number Facebook reported, or null. A breakdown (such as reactions by type) is added up. */
+/**
+ * A lifetime number Facebook reported, or null. Facebook also sends the same
+ * name for one day, so the period is checked. A breakdown is added up.
+ */
 function insight(data: z.infer<typeof Insights>["data"], name: string): number | null {
-  const value = data.find((m) => m.name === name)?.values.at(-1)?.value;
+  const value = data.find((m) => m.name === name && m.period === "lifetime")?.values.at(-1)?.value;
   if (value === undefined) return null;
   return typeof value === "number" ? value : Object.values(value).reduce((a, b) => a + b, 0);
 }
@@ -300,27 +303,33 @@ async function either<T>(work: Promise<T>): Promise<T | null> {
   }
 }
 
-/** Numbers for a post or a Reel. Unknown numbers are null, never 0. */
-export async function readNumbers(page: { token: string }, target: { postId: string; reel: boolean }, timeout: number): Promise<Numbers> {
-  const id = encodeURIComponent(target.postId);
+/**
+ * Numbers for a post or a Reel. Unknown numbers are null, never 0. A Reel is
+ * stored by its video's ID, but its numbers come from its post, which gives
+ * the same measures as any post (checked on the Page, 2026-12-18).
+ */
+export async function readNumbers(page: { pageId: string; token: string }, target: { postId: string; reel: boolean }, timeout: number): Promise<Numbers> {
+  let postId = target.postId;
+  if (target.reel) {
+    const video = await either(call(z.object({ post_id: z.string().optional() }), "GET", encodeURIComponent(postId), page.token, { fields: "post_id" }, timeout));
+    if (!video?.post_id) return { reach: null, views: null, reactions: null, comments: null, shares: null };
+    postId = `${page.pageId}_${video.post_id}`;
+  }
+  const id = encodeURIComponent(postId);
   const [counts, insights] = await Promise.all([
-    either(call(PostCounts, "GET", id, page.token, { fields: "reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)" + (target.reel ? "" : ",shares") }, timeout)),
-    either(
-      target.reel
-        ? call(Insights, "GET", `${id}/video_insights`, page.token, { metric: REEL_METRICS.join(",") }, timeout)
-        : call(Insights, "GET", `${id}/insights`, page.token, { metric: POST_METRICS.join(",") }, timeout),
-    ),
+    either(call(PostCounts, "GET", id, page.token, { fields: "reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0),shares" }, timeout)),
+    either(call(Insights, "GET", `${id}/insights`, page.token, { metric: POST_METRICS.join(",") }, timeout)),
   ]);
   const data = insights?.data ?? [];
   return {
-    reach: insight(data, target.reel ? "post_impressions_unique" : "post_total_media_view_unique"),
-    views: insight(data, target.reel ? "blue_reels_play_count" : "post_media_view"),
+    reach: insight(data, "post_total_media_view_unique"),
+    views: insight(data, "post_media_view"),
     reactions: counts?.reactions?.summary.total_count ?? insight(data, "post_reactions_by_type_total"),
     comments: counts?.comments?.summary.total_count ?? null,
-    shares: target.reel ? null : (counts?.shares?.count ?? (counts ? 0 : null)),
+    // Facebook leaves shares out when nothing was shared (seen on the Page, 2026-12-18).
+    shares: counts ? (counts.shares?.count ?? 0) : null,
   };
 }
 
-/** Checked against the Page on 2026-12-18. TODO confirm with real numbers after reconnecting. */
+/** Checked against real posts on the Page on 2026-12-18. */
 const POST_METRICS = ["post_media_view", "post_total_media_view_unique", "post_reactions_by_type_total"];
-const REEL_METRICS = ["blue_reels_play_count", "post_impressions_unique"];
