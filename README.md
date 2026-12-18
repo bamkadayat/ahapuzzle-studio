@@ -97,7 +97,7 @@ If you're locked out, run `pnpm admin:setup`. It removes the block.
 - Each attempt is saved before Facebook is asked, and only one can be open per item, so a double click can't post twice.
 - Content becomes Published only when Facebook returns a post ID.
 - Netlify stops a request after about 10 seconds, so Facebook gets 8.5. If no answer comes, the result is unclear: the item is locked until you check the Page and say whether the post is there. Nothing is retried by itself.
-- Reels can have their video uploaded (MP4, up to 8 MB, portrait 9:16, 3 to 90 seconds), but publishing Reels comes next.
+- Reels can have their video uploaded (MP4, up to 8 MB, portrait 9:16, 3 to 90 seconds) and are published as Facebook Reels, now or scheduled. See below.
 - **Remove from Facebook** deletes a published post on the Page. Studio keeps the item and sets it back to Approved, so it can be published again. A post already deleted on Facebook is recorded the same way.
 - **Delete** on a published item deletes the post on the Page, then the item in Studio. If Facebook refuses or doesn't answer, nothing is deleted. The activity log keeps a line with the title.
 - The Meta app must be **Live**, or only people with a role in the app see the posts.
@@ -108,7 +108,16 @@ If you're locked out, run `pnpm admin:setup`. It removes the block.
 - A scheduled item can't be edited, deleted or published now, so it can't be posted twice. **Change date** moves it on Facebook first. **Cancel schedule** deletes it from Facebook's schedule and sets the item back to Approved. Neither works in the last minute before its time.
 - Whenever you open Studio, at most once a minute, it asks Facebook about posts whose time has passed. Published ones become Published here with their link. One deleted on Facebook goes back to Approved. A time moved in Meta Business Suite is followed.
 - If Facebook doesn't answer when you schedule, **Check Facebook** looks for the post among the Page's scheduled posts and records what it finds.
-- Reels can't be scheduled yet.
+- Reels can be scheduled the same way.
+
+## Reels
+
+- Facebook fetches the video from Cloudinary and processes it, which takes about a minute, longer than one request may last on Netlify. So a Reel goes in steps: Studio creates it on Facebook and gives the video link, then the open page checks every few seconds, sends the finish step once Facebook has the file, and records the Reel as Published (or Scheduled) once Facebook confirms.
+- While a Reel is on its way the item is locked. **Stop** deletes it from Facebook and keeps the item Approved.
+- If Facebook refuses or can't process the video, the video is deleted on Facebook and the item stays Approved. The activity log says why.
+- The description is the caption and hashtags; the video shows the puzzle.
+- Facebook reports `published: true` for a Reel before it is finished, so Studio only trusts its publishing step (tested on the real Page, 2026-12-18).
+- Facebook allows 30 Reels a day through the API.
 
 ## Import from ChatGPT
 

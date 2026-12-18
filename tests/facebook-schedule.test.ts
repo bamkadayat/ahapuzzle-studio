@@ -95,7 +95,7 @@ describe("scheduling", () => {
     const draft = await add({ status: "DRAFT" });
     expect(await schedule(draft)).toBe("not-approved");
     const reel = await add({ format: "REEL" });
-    expect(await schedule(reel)).toBe("reel");
+    expect(await schedule(reel)).toEqual({ missing: expect.arrayContaining(["a video"]) });
     await t.prisma.facebookConnection.updateMany({ data: { needsReconnect: true } });
     expect(await schedule(c)).toBe("not-connected");
     expect(facebookCalls().filter((x) => x.method === "POST")).toEqual([]);

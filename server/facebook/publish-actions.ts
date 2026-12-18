@@ -9,6 +9,7 @@ import { publishError } from "@/lib/post-text";
 import { getAdmin } from "@/server/auth/session";
 import { db } from "@/server/data/db";
 import { findLostSchedule, publish, settle } from "./publish";
+import { advanceReel, stopReel } from "./reel";
 import { cancelSchedule, checkSchedules, moveSchedule, type CancelResult, type MoveResult } from "./schedule";
 import { deleteEverywhere, removeFromFacebook, type RemoveResult } from "./remove";
 
@@ -34,7 +35,7 @@ async function run(work: () => Promise<Result>, failure: string): Promise<Result
 
 type Answer = Awaited<ReturnType<typeof publish>>;
 
-function publishMessage(result: Exclude<Answer, { url: string } | { scheduledFor: Date }>, later: boolean): string {
+function publishMessage(result: Exclude<Answer, { url: string } | { scheduledFor: Date } | { started: string }>, later: boolean): string {
   if (typeof result === "object" && "refused" in result) return publishError(result.refused);
   if (typeof result === "object" && "badTime" in result) return result.badTime;
   if (typeof result === "object") return `This isn't finished. Add ${formatList(result.missing)} first.`;
@@ -42,7 +43,7 @@ function publishMessage(result: Exclude<Answer, { url: string } | { scheduledFor
     missing: "This content no longer exists.",
     changed: "This content changed after you opened it. Reload the page and check it again.",
     "not-approved": later ? "Only approved content can be scheduled." : "Only approved content can be published.",
-    reel: "Reels can be published once Reel publishing is added.",
+    "not-sent": "Facebook didn't answer, so nothing was sent. Try again in a minute.",
     "not-connected": "Facebook isn't connected, or needs reconnecting. Open Settings first.",
     busy: "This is already being sent to Facebook, or its result is unclear. Reload the page.",
     unclear: later
@@ -58,7 +59,7 @@ export async function publishAction(request: unknown): Promise<Result> {
   if (!parsed.success) return { ok: false, error: "This request isn't valid. Reload the page, then try again." };
   return run(async () => {
     const result = await publish(db(), parsed.data);
-    if (typeof result === "object" && ("url" in result || "scheduledFor" in result)) return { ok: true };
+    if (typeof result === "object" && ("url" in result || "scheduledFor" in result || "started" in result)) return { ok: true };
     return { ok: false, error: publishMessage(result, false) };
   }, "We couldn't publish this right now. Reload the page and check its status before trying again.");
 }
@@ -78,7 +79,7 @@ export async function scheduleAction(request: unknown): Promise<Result> {
   if (!at) return { ok: false, error: "Choose a date and a time." };
   return run(async () => {
     const result = await publish(db(), { ...parsed.data, at }, { timeZone: DEFAULT_TIME_ZONE });
-    if (typeof result === "object" && ("url" in result || "scheduledFor" in result)) return { ok: true };
+    if (typeof result === "object" && ("url" in result || "scheduledFor" in result || "started" in result)) return { ok: true };
     return { ok: false, error: publishMessage(result, true) };
   }, "We couldn't schedule this right now. Reload the page and check its status before trying again.");
 }
@@ -203,4 +204,39 @@ export async function deleteEverywhereAction(request: unknown): Promise<Result> 
       return { ok: false, error: "It was removed from Facebook and is back to Approved, but we couldn't delete it here. Reload the page, then select Delete again." };
     return { ok: false, error: `Nothing was deleted. ${removeError(result)}` };
   }, "We couldn't finish this. Reload the page to see what changed, then try again.");
+}
+
+const ReelRequest = z.object({ attemptId: Id });
+
+/** Takes a Reel's next step. The page calls this every few seconds while the Reel is on its way. */
+export async function advanceReelAction(request: unknown): Promise<{ step: "uploading" | "processing" | "done" } | { error: string }> {
+  if (!(await getAdmin())) return { error: "You're signed out. Sign in again in another tab, then reload this page." };
+  const parsed = ReelRequest.safeParse(request);
+  if (!parsed.success) return { error: "This request isn't valid. Reload the page, then try again." };
+  try {
+    const result = await advanceReel(db(), parsed.data.attemptId, { timeZone: DEFAULT_TIME_ZONE });
+    if (result === "uploading" || result === "processing") return { step: result };
+    // Facebook didn't answer this time: the next check asks again.
+    if (result === "unclear") return { step: "processing" };
+    revalidatePath("/", "layout");
+    if (result === "not-connected") return { error: "Facebook isn't connected, or needs reconnecting. Open Settings first." };
+    if (typeof result === "object") return { error: publishError(result.refused) };
+    return { step: "done" };
+  } catch (error) {
+    console.error("Checking a Reel failed:", error instanceof Error ? error.name : "unknown error");
+    return { step: "processing" };
+  }
+}
+
+export async function stopReelAction(request: unknown): Promise<Result> {
+  if (!(await getAdmin())) return SIGNED_OUT;
+  const parsed = ReelRequest.safeParse(request);
+  if (!parsed.success) return { ok: false, error: "This request isn't valid. Reload the page, then try again." };
+  return run(async () => {
+    const result = await stopReel(db(), parsed.data.attemptId);
+    if (result === null || result === "missing") return { ok: true };
+    if (result === "not-connected") return { ok: false, error: "Facebook isn't connected, or needs reconnecting. Open Settings first." };
+    if (result === "unclear") return { ok: false, error: "Facebook didn't answer. Nothing was changed. Try again in a minute." };
+    return { ok: false, error: `Facebook refused to delete it (error ${result.refused}). Nothing was changed.` };
+  }, "We couldn't stop it right now. Reload the page and try again.");
 }

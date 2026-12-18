@@ -4,7 +4,8 @@ import { ConfirmButton } from "@/components/ui/confirm-button";
 import { ScheduleButton } from "@/components/facebook/schedule-button";
 import type { Content, Status } from "@/lib/domain";
 import { formatList } from "@/lib/format";
-import { postText } from "@/lib/post-text";
+import { postText, reelText } from "@/lib/post-text";
+import { ReelVideo } from "@/components/media/reel-video";
 import { cancelScheduleAction, publishAction, removeAction } from "@/server/facebook/publish-actions";
 import { LargeImage } from "./thumbnail";
 import { canStep, canTransition, missingForReview, type ApprovalStep } from "@/lib/workflow";
@@ -17,8 +18,6 @@ type Post = Pick<
 
 function PublishButton({ content, pageName }: { content: Post; pageName: string | null }) {
   const note = "flex w-full gap-2 rounded-xl bg-clay/25 p-3 text-sm font-medium";
-  if (content.format === "REEL")
-    return <p className={note}>Reels can be published once video upload is added.</p>;
   if (!pageName)
     return (
       <p className={note}>
@@ -36,12 +35,14 @@ function PublishButton({ content, pageName }: { content: Post; pageName: string 
       label="Publish to Facebook"
       title={`Publish on ${pageName} now?`}
       confirmLabel="Publish now"
-      busyLabel="Publishing…"
+      busyLabel={content.format === "REEL" ? "Sending…" : "Publishing…"}
       action={publishAction}
       request={{ id: content.id, version: content.updatedAt }}
     >
-      Everyone who follows the Page can see it at once. You can remove it later with Remove from Facebook. This is exactly what
-      will be posted:
+      {content.format === "REEL"
+        ? "Facebook fetches the video and processes it, which takes about a minute. Then everyone who follows the Page can see it."
+        : "Everyone who follows the Page can see it at once."}{" "}
+      You can remove it later with Remove from Facebook. This is exactly what will be posted:
       <PostPreview content={content} />
     </ConfirmButton>
   );
@@ -49,6 +50,13 @@ function PublishButton({ content, pageName }: { content: Post; pageName: string 
 
 /** The image and the exact text Facebook gets. */
 function PostPreview({ content }: { content: Post }) {
+  if (content.format === "REEL")
+    return (
+      <>
+        {content.video && <ReelVideo video={content.video} className="mt-4 max-h-72" />}
+        <blockquote className="mt-4 max-h-48 overflow-y-auto rounded-xl border p-3 wrap-anywhere whitespace-pre-line">{reelText(content)}</blockquote>
+      </>
+    );
   return (
     <>
       {content.image && (
@@ -107,7 +115,7 @@ export function StatusActions({ content, timeZone, publish }: { content: Post; t
           <PostPreview content={content} />
         </ConfirmButton>
       )}
-      {can("SCHEDULED") && publish?.pageName && content.format !== "REEL" && (
+      {can("SCHEDULED") && publish?.pageName && (
         <ScheduleButton contentId={content.id} version={content.updatedAt} pageName={publish.pageName} timeZone={timeZone}>
           <PostPreview content={content} />
         </ScheduleButton>

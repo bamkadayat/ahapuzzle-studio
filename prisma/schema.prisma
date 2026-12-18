@@ -84,6 +84,14 @@ enum ScheduleState {
   COMPLETED
 }
 
+/// A Reel is sent in steps, because Facebook fetches and processes the video by itself.
+enum ReelStep {
+  /// Facebook is fetching the video from Cloudinary.
+  UPLOADING
+  /// Facebook was asked to publish it, and is processing the video.
+  PROCESSING
+}
+
 enum PublishMethod {
   MANUAL
   METRICOOL_API
@@ -258,6 +266,10 @@ model PublishAttempt {
   finishedAt DateTime?
   /// Set when Facebook was asked to publish it later instead of now.
   scheduledFor DateTime?
+  /// A Reel's video, as sent.
+  videoUrl   String?
+  /// How far a Reel has got. Its video's ID on Facebook is in externalId.
+  reelStep   ReelStep?
   content    Content      @relation(fields: [contentId], references: [id], onDelete: Cascade)
 
   @@index([contentId, startedAt])
