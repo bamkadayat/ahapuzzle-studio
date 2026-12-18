@@ -195,3 +195,79 @@ export async function listScheduled(page: { pageId: string; token: string }, tim
   const { data } = await call(Scheduled, "GET", `${encodeURIComponent(page.pageId)}/scheduled_posts`, page.token, { fields: "id,message,scheduled_publish_time", limit: "100" }, timeout);
   return data.map((p) => ({ id: p.id, message: p.message ?? "", at: p.scheduled_publish_time ? new Date(p.scheduled_publish_time * 1000) : null }));
 }
+
+/** Creates an empty Reel on the Page. Returns its video ID. */
+export async function startReel(page: { pageId: string; token: string }, timeout: number): Promise<string> {
+  const Started = z.object({ video_id: z.string().min(1) });
+  return (await call(Started, "POST", `${encodeURIComponent(page.pageId)}/video_reels`, page.token, { upload_phase: "start" }, timeout)).video_id;
+}
+
+/**
+ * Asks Facebook to fetch the video from its link. Facebook goes on fetching
+ * when we stop waiting (tested 2026-12-18), so a timeout here is not a failure:
+ * readReel tells when the file has arrived.
+ */
+export async function uploadReel(page: { token: string }, videoId: string, fileUrl: string, timeout: number): Promise<void> {
+  const response = await fetch(`https://rupload.facebook.com/video-upload/${VERSION}/${encodeURIComponent(videoId)}`, {
+    method: "POST",
+    headers: { Authorization: `OAuth ${page.token}`, file_url: fileUrl },
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(timeout),
+  });
+  const body: unknown = await response.json().catch(() => null);
+  const failure = z.object({ error: z.object({ code: z.number() }) }).safeParse(body);
+  if (failure.success) throw new GraphError(failure.data.error.code);
+  if (!response.ok) throw new Error(`Meta answered ${response.status}.`);
+}
+
+/** Asks Facebook to publish the Reel once processed, now or at `at`. */
+export async function finishReel(
+  page: { pageId: string; token: string },
+  videoId: string,
+  { description, at }: { description: string; at: Date | null },
+  timeout: number,
+): Promise<void> {
+  const when: Record<string, string> = at
+    ? { video_state: "SCHEDULED", scheduled_publish_time: String(Math.floor(at.getTime() / 1000)) }
+    : { video_state: "PUBLISHED" };
+  await call(z.unknown(), "POST", `${encodeURIComponent(page.pageId)}/video_reels`, page.token, { upload_phase: "finish", video_id: videoId, description, ...when }, timeout);
+}
+
+const Phase = z.object({ status: z.string() }).partial().optional();
+const ReelStatus = z.object({
+  status: z.object({
+    video_status: z.string(),
+    uploading_phase: Phase,
+    processing_phase: Phase,
+    publishing_phase: z.object({ status: z.string().optional(), publish_status: z.string().optional() }).optional(),
+  }),
+  scheduled_publish_time: z.string().optional(),
+});
+
+export type ReelState = {
+  uploaded: boolean;
+  processed: boolean;
+  failed: boolean;
+  /** Set once Facebook has acted on the finish step. */
+  outcome: "published" | "scheduled" | "draft" | null;
+  scheduledFor: Date | null;
+};
+
+/**
+ * Where a Reel is on Facebook (the answers were seen live on 2026-12-18). Only
+ * the publishing step is trusted for the outcome: before the finish step,
+ * Facebook reports `published: true` for a Reel that isn't published.
+ */
+export async function readReel(page: { token: string }, videoId: string, timeout: number): Promise<ReelState> {
+  const r = await call(ReelStatus, "GET", encodeURIComponent(videoId), page.token, { fields: "status,scheduled_publish_time" }, timeout);
+  const { status } = r;
+  const done = status.publishing_phase?.status === "complete" ? status.publishing_phase.publish_status : undefined;
+  return {
+    uploaded: status.uploading_phase?.status === "complete",
+    processed: status.processing_phase?.status === "complete",
+    failed: status.video_status === "error" || [status.uploading_phase, status.processing_phase, status.publishing_phase].some((p) => p?.status === "error"),
+    outcome: done === "published" || done === "scheduled" || done === "draft" ? done : null,
+    scheduledFor: r.scheduled_publish_time ? new Date(r.scheduled_publish_time) : null,
+  };
+}
