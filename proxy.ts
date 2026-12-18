@@ -23,4 +23,4 @@ export const STUDIO_SECTIONS = new Set(["", "content", "images", "approvals", "c
 export const PUBLIC_NOT_FOUND = "/_page-not-found";
 
 /** Everything needs a login except the pages and files listed here. */
-export const config = { matcher: ["/((?!login$|logout$|privacy$|data-deletion$|terms$|_next/static/|_next/image$|icon.svg$).*)"] };
+export const config = { matcher: ["/((?!login$|logout$|privacy$|data-deletion$|terms$|_next/static/|_next/image$|icon.png$|apple-icon.png$).*)"] };

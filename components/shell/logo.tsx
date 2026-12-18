@@ -1,12 +1,19 @@
-/** Simple puzzle-piece mark drawn for this app. Swap in the official logo file when available. */
+import Image from "next/image";
+import fullLogo from "@/assets/brand/logo.png";
+import mark from "@/assets/brand/mark.png";
+
+/** The "A" from the official logo, on its Cornsilk square. The name is written beside it, so it is decorative. */
 export function LogoMark({ className = "" }: { className?: string }) {
   return (
-    <span className={`inline-grid shrink-0 place-items-center rounded-xl bg-cornsilk ${className}`}>
-      <svg viewBox="0 0 24 24" aria-hidden className="size-3/4 rotate-12 fill-clay">
-        <path d="M4 7h5a3 3 0 1 1 5 0h5v5a3 3 0 1 1 0 5v4h-5a3 3 0 1 0-5 0H4v-4a3 3 0 1 0 0-5z" />
-      </svg>
+    <span className={`inline-block shrink-0 overflow-hidden rounded-xl bg-cornsilk ${className}`}>
+      <Image src={mark} alt="" className="size-full" priority />
     </span>
   );
+}
+
+/** The full official logo, with the name and slogan. */
+export function FullLogo({ className = "" }: { className?: string }) {
+  return <Image src={fullLogo} alt="AhaPuzzle: Think • Solve • Have Fun!" className={className} priority />;
 }
 
 export function Wordmark({ withTagline = true }: { withTagline?: boolean }) {
