@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Wordmark } from "@/components/shell/logo";
 import { MobileNav, NavLinks } from "@/components/shell/nav";
 import { Menu } from "@/components/ui/menu";
+import { ScheduleCheck } from "@/components/facebook/schedule-check";
 
 export default function StudioLayout({ children }: LayoutProps<"/">) {
   return (
@@ -56,8 +57,11 @@ export default function StudioLayout({ children }: LayoutProps<"/">) {
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 p-4 outline-none sm:p-6 lg:p-8">
           <div className="mx-auto max-w-7xl">
             <p className="mb-5 rounded-xl bg-clay/25 px-4 py-2 text-sm font-medium">
-              Scheduling and analytics are still previews. They will be added step by step.
+              Analytics is still a preview. It will be added step by step.
             </p>
+            <Suspense>
+              <ScheduleCheck />
+            </Suspense>
             {children}
           </div>
         </main>
