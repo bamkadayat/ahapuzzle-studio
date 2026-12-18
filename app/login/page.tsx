@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { LoginArt } from "@/components/auth/login-art";
 import { LoginForm } from "@/components/auth/login-form";
 import { FullLogo } from "@/components/shell/logo";
 import { getAdmin } from "@/server/auth/session";
@@ -30,7 +29,6 @@ export default function LoginPage() {
           <p className="mt-4">
             <span className="rounded-full bg-olive px-5 pt-1 pb-1.5 text-2xl font-bold text-cornsilk sm:text-3xl">Studio</span>
           </p>
-          <LoginArt className="mx-auto mt-8 hidden w-full max-w-sm lg:block" />
         </div>
         <section className="mx-auto w-full max-w-xl rounded-3xl border bg-cornsilk p-6 sm:p-12">
           <h1 className="text-center text-3xl font-extrabold tracking-tight sm:text-4xl">Welcome back</h1>
