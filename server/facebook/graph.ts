@@ -33,14 +33,20 @@ export function isConfigured(): boolean {
   return Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET && process.env.META_REDIRECT_URI);
 }
 
-async function send<T>(schema: z.ZodType<T>, method: "GET" | "POST" | "DELETE", path: string, params: Record<string, string>): Promise<T> {
+async function send<T>(
+  schema: z.ZodType<T>,
+  method: "GET" | "POST" | "DELETE",
+  path: string,
+  params: Record<string, string>,
+  timeout = TIMEOUT,
+): Promise<T> {
   const fields = new URLSearchParams(params);
   const response = await fetch(method === "POST" ? `${GRAPH}/${path}` : `${GRAPH}/${path}?${fields}`, {
     method,
     body: method === "POST" ? fields : undefined,
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(TIMEOUT),
+    signal: AbortSignal.timeout(timeout),
   });
   const body: unknown = await response.json();
   const failure = z.object({ error: z.object({ code: z.number() }) }).safeParse(body);
@@ -50,9 +56,16 @@ async function send<T>(schema: z.ZodType<T>, method: "GET" | "POST" | "DELETE", 
 }
 
 /** A call made with a token. The proof shows Meta that it comes from our server. */
-export function call<T>(schema: z.ZodType<T>, method: "GET" | "POST" | "DELETE", path: string, token: string, params: Record<string, string> = {}) {
+export function call<T>(
+  schema: z.ZodType<T>,
+  method: "GET" | "POST" | "DELETE",
+  path: string,
+  token: string,
+  params: Record<string, string> = {},
+  timeout?: number,
+) {
   const proof = createHmac("sha256", app().secret).update(token).digest("hex");
-  return send(schema, method, path, { ...params, access_token: token, appsecret_proof: proof });
+  return send(schema, method, path, { ...params, access_token: token, appsecret_proof: proof }, timeout);
 }
 
 export function loginUrl(state: string): string {
@@ -126,4 +139,23 @@ export async function listPages(userToken: string, { withTokens = false } = {}) 
 /** Withdraws everything the person allowed this app to do. */
 export async function revoke(userId: string): Promise<void> {
   await call(z.unknown(), "DELETE", `${encodeURIComponent(userId)}/permissions`, app().token);
+}
+
+const Posted = z.object({ id: z.string().min(1), post_id: z.string().min(1).optional() });
+
+/**
+ * Publishes one post on the Page. Returns the post ID. Throws GraphError when
+ * Meta refused, and any other error when the answer was lost.
+ */
+export async function publishPost(
+  page: { pageId: string; token: string },
+  post: { message: string; imageUrl: string | null },
+  timeout: number,
+): Promise<string> {
+  const target = encodeURIComponent(page.pageId);
+  if (post.imageUrl) {
+    const result = await call(Posted, "POST", `${target}/photos`, page.token, { url: post.imageUrl, caption: post.message }, timeout);
+    return result.post_id ?? result.id;
+  }
+  return (await call(Posted, "POST", `${target}/feed`, page.token, { message: post.message }, timeout)).id;
 }

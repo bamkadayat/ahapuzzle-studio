@@ -138,3 +138,18 @@ export async function disconnect(db: PrismaClient): Promise<boolean> {
   ]);
   return revoked;
 }
+
+/** The Page to publish to, or null when it isn't connected or needs reconnecting. */
+export async function pageAccess(db: PrismaClient, now = new Date()): Promise<{ pageId: string; pageName: string; token: string } | null> {
+  const row = await db.facebookConnection.findUnique({
+    where: ONLY,
+    select: { pageId: true, pageName: true, pageToken: true, needsReconnect: true, expiresAt: true },
+  });
+  if (!row?.pageId || !row.pageToken || row.needsReconnect || (row.expiresAt && row.expiresAt <= now)) return null;
+  return { pageId: row.pageId, pageName: row.pageName ?? "your Page", token: decrypt(row.pageToken, PAGE_TOKEN) };
+}
+
+/** Meta refused the token, so the admin has to connect again. */
+export async function markRefused(db: PrismaClient): Promise<void> {
+  await db.facebookConnection.updateMany({ data: { needsReconnect: true } });
+}
