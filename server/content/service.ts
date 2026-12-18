@@ -108,7 +108,10 @@ export async function updateContent(
   }
 }
 
-/** The activity record stays, with its own copy of the title. */
+/**
+ * The activity record stays, with its own copy of the title. Records of posts
+ * already removed from Facebook go with the item, with their analytics.
+ */
 export async function deleteContent(db: PrismaClient, id: string): Promise<Refusal | null> {
   const current = await db.content.findUnique({
     where: { id },
@@ -117,15 +120,17 @@ export async function deleteContent(db: PrismaClient, id: string): Promise<Refus
   if (!current) return "missing";
   if (current._count.publishAttempts) return "publishing";
   try {
+    // One transaction: if the item can't be deleted, its post records stay too.
     await db.$transaction([
+      db.publishedPost.deleteMany({ where: { contentId: id, removedAt: { not: null } } }),
       db.content.delete({ where: { id, status: { in: [...DELETABLE] }, ...NOT_PUBLISHING }, select: { id: true } }),
       db.activityLog.create({ data: { action: "Deleted", contentTitle: current.title } }),
     ]);
     return null;
   } catch (error) {
     if (isNoMatch(error)) return "locked";
-    // It was published before, and that record is kept.
-    if (hasCode(error, "P2003")) return "has-history";
+    // A post that is still on Facebook keeps its item.
+    if (hasCode(error, "P2003")) return "still-live";
     throw error;
   }
 }
