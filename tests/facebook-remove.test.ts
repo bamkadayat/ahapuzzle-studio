@@ -3,7 +3,7 @@ import { deleteContent } from "@/server/content/service";
 import { listPublished } from "@/server/content/queries";
 import * as fb from "@/server/facebook/connection";
 import { getPublishing, publish, settle } from "@/server/facebook/publish";
-import { removeFromFacebook } from "@/server/facebook/remove";
+import { deleteEverywhere, removeFromFacebook } from "@/server/facebook/remove";
 import { fakeMeta, SETTINGS } from "./fake-meta";
 import { createTestDb } from "./test-db";
 
@@ -131,17 +131,72 @@ describe("removing a post from Facebook", () => {
 
   it("refuses items that aren't published", async () => {
     const c = await t.prisma.content.create({ data: { ...finished, options } });
-    expect((await getPublishing(t.prisma, c.id, now)).everPublished).toBe(false);
     expect(await remove(c.id)).toBe("not-published");
     expect(await remove("nope")).toBe("missing");
     expect(deletes()).toEqual([]);
   });
 
-  it("keeps the record when the item is deleted in Studio later", async () => {
+  it("can delete the item in Studio once it is off Facebook, with its post records", async () => {
     const id = await published();
     expect(await remove(id)).toBeNull();
-    expect((await getPublishing(t.prisma, id, now)).everPublished).toBe(true);
-    expect(await deleteContent(t.prisma, id)).toBe("has-history");
+    expect(await deleteContent(t.prisma, id)).toBeNull();
+    expect(await t.prisma.content.count()).toBe(0);
+    expect(await t.prisma.publishedPost.count()).toBe(0);
+    expect((await t.prisma.activityLog.findFirstOrThrow({ orderBy: { createdAt: "desc" } })).action).toBe("Deleted");
+  });
+
+  it("never deletes an item whose post is still on Facebook", async () => {
+    const id = await published();
+    // Even if its status were changed behind the app's back, the live post keeps it.
+    await t.prisma.content.update({ where: { id }, data: { status: "APPROVED" } });
+    expect(await deleteContent(t.prisma, id)).toBe("still-live");
     expect(await t.prisma.content.count()).toBe(1);
+    expect(await t.prisma.publishedPost.count()).toBe(1);
+  });
+});
+
+describe("deleting everywhere", () => {
+  const everywhere = (id: string) => deleteEverywhere(t.prisma, id, { now: clock, timeout: 50 });
+
+  it("deletes the post on Facebook, then the item in Studio", async () => {
+    const id = await published();
+    expect(await everywhere(id)).toBeNull();
+    expect(meta.deleted).toEqual(["900_1"]);
+    expect(await t.prisma.content.count()).toBe(0);
+    expect(await t.prisma.publishedPost.count()).toBe(0);
+    expect(await t.prisma.publishAttempt.count()).toBe(0);
+    const log = await t.prisma.activityLog.findMany({ orderBy: { createdAt: "asc" }, select: { action: true, contentTitle: true } });
+    expect(log.slice(-2)).toEqual([{ action: "Removed from Facebook", contentTitle: "Riddle" }, { action: "Deleted", contentTitle: "Riddle" }]);
+  });
+
+  it("deletes nothing when Facebook refuses or doesn't answer", async () => {
+    const id = await published();
+    meta.deleteError = 200;
+    expect(await everywhere(id)).toEqual({ refused: 200 });
+    meta.deleteError = 0;
+    meta.hang = true;
+    expect(await everywhere(id)).toBe("unclear");
+    expect((await content(id)).status).toBe("PUBLISHED");
+    expect(await t.prisma.publishedPost.findFirstOrThrow()).toMatchObject({ removedAt: null });
+  });
+
+  it("also works when the post was already deleted on Facebook", async () => {
+    const id = await published();
+    meta.deleted.push("900_1");
+    expect(await everywhere(id)).toBeNull();
+    expect(await t.prisma.content.count()).toBe(0);
+  });
+
+  it("refuses items that aren't published", async () => {
+    const c = await t.prisma.content.create({ data: { ...finished, options } });
+    expect(await everywhere(c.id)).toBe("not-published");
+    expect(await t.prisma.content.count()).toBe(1);
+  });
+
+  it("deletes once when clicked twice at the same time", async () => {
+    const id = await published();
+    const results = await Promise.all([everywhere(id), everywhere(id)]);
+    expect(results.filter((r) => r === null)).toHaveLength(1);
+    expect(await t.prisma.activityLog.count({ where: { action: "Deleted" } })).toBe(1);
   });
 });
