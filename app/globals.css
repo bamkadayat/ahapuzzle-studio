@@ -24,6 +24,15 @@
 }
 
 @layer base {
+  /* Larger text on desktop: at least 15px. Phones keep Tailwind's sizes, which suit a small screen. */
+  @media (width >= 64rem) {
+    :root {
+      --text-sm: 0.9375rem; /* 15px instead of 14px */
+      /* Nothing smaller than 15px on desktop, so small notes and badges match body text. */
+      --text-xs: 0.9375rem;
+      --text-xs--line-height: calc(1.25 / 0.9375);
+    }
+  }
   html {
     color-scheme: light;
     /* New pages and focused fields stop below the sticky header, not under it. */
