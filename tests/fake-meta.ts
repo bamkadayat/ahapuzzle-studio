@@ -38,6 +38,8 @@ export function fakeMeta() {
     uploadError: 0,
     finishError: 0,
     reelFailed: false,
+    /** What Facebook reports for every post. A missing key is a number Facebook doesn't give. */
+    numbers: { reactions: 12, comments: 3, shares: 2, views: 400, reach: 250 } as Partial<Record<"reactions" | "comments" | "shares" | "views" | "reach", number>>,
     scopes: ["pages_show_list", "pages_read_engagement", "pages_manage_posts"],
     valid: true,
     tokenApp: "111",
@@ -105,6 +107,28 @@ export function fakeMeta() {
           .map((p, i) => ({ p, id: `900_${i + 1}` }))
           .filter(({ p, id }) => p.published === "false" && !meta.deleted.includes(id) && !meta.live.includes(id))
           .map(({ p, id }) => ({ id, message: p.message ?? p.caption, scheduled_publish_time: Number(p.scheduled_publish_time) }));
+        return Response.json({ data });
+      }
+      const numbersOf = path.match(/^(900_\d+|reel\d+)(\/(insights|video_insights))?$/);
+      if (init.method === "GET" && numbersOf && (numbersOf[2] || params.fields?.startsWith("reactions"))) {
+        if (params.access_token !== PAGE_TOKEN) return fail(190);
+        if (meta.hang)
+          return new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true }));
+        if (meta.readError) return fail(meta.readError, 400);
+        const n = meta.numbers;
+        if (!numbersOf[2]) {
+          // Like Facebook, no shares field when nothing was shared.
+          return Response.json({
+            ...(n.reactions !== undefined && { reactions: { data: [], summary: { total_count: n.reactions } } }),
+            ...(n.comments !== undefined && { comments: { data: [], summary: { total_count: n.comments } } }),
+            ...(n.shares && { shares: { count: n.shares } }),
+          });
+        }
+        const names = numbersOf[3] === "video_insights" ? { views: "blue_reels_play_count", reach: "post_impressions_unique" } : { views: "post_media_view", reach: "post_total_media_view_unique" };
+        const data = Object.entries(names).flatMap(([k, name]) => {
+          const v = n[k as "views" | "reach"];
+          return v === undefined ? [] : [{ name, period: "lifetime", values: [{ value: v }] }];
+        });
         return Response.json({ data });
       }
       if ((init.method === "GET" || init.method === "POST") && /^900_\d+$/.test(path)) {
