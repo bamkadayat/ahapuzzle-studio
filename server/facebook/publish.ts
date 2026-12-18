@@ -13,7 +13,7 @@ import { GraphError, publishPost } from "./graph";
  */
 const NETWORK = "FACEBOOK";
 /** Netlify stops a request after about 10 seconds, so Facebook gets less. */
-export const PUBLISH_TIMEOUT = 7_000;
+export const PUBLISH_TIMEOUT = 8_500;
 /** A running attempt older than this lost its answer. */
 export const STALE_AFTER = 60_000;
 /** Meta's own "unknown" and "temporarily unavailable" errors: the post may still be live. */

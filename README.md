@@ -96,7 +96,7 @@ If you're locked out, run `pnpm admin:setup`. It removes the block.
 - With an image, Facebook gets the image link and the caption. Without one, the question and options go in the text. WebP images are sent as JPEG.
 - Each attempt is saved before Facebook is asked, and only one can be open per item, so a double click can't post twice.
 - Content becomes Published only when Facebook returns a post ID.
-- Netlify stops a request after about 10 seconds, so Facebook gets 7. If no answer comes, the result is unclear: the item is locked until you check the Page and say whether the post is there. Nothing is retried by itself.
+- Netlify stops a request after about 10 seconds, so Facebook gets 8.5. If no answer comes, the result is unclear: the item is locked until you check the Page and say whether the post is there. Nothing is retried by itself.
 - Reels wait for video upload.
 - The Meta app must be **Live**, or only people with a role in the app see the posts.
 
