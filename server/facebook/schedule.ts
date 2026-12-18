@@ -2,7 +2,7 @@ import { formatDateTime } from "@/lib/dates";
 import { scheduleProblem } from "@/lib/schedule";
 import { Prisma, type PrismaClient } from "@/server/generated/prisma/client";
 import { markRefused, pageAccess } from "./connection";
-import { deletePost, GraphError, readPost, reschedulePost } from "./graph";
+import { deletePost, GraphError, readPost, readReel, reschedulePost } from "./graph";
 import { PUBLISH_TIMEOUT, UNCLEAR_CODES } from "./publish";
 
 /**
@@ -116,7 +116,7 @@ export async function checkSchedules(
   const result = { published: 0, gone: 0, waiting: 0 };
   const due = await db.scheduledPost.findMany({
     where: { state: "ACTIVE", externalId: { not: null }, scheduledAt: { lte: now() }, ...(contentId && { contentId }) },
-    select: { id: true, contentId: true, scheduledAt: true, externalId: true, content: { select: { title: true } } },
+    select: { id: true, contentId: true, scheduledAt: true, externalId: true, content: { select: { title: true, format: true } } },
     orderBy: { scheduledAt: "asc" },
     take: CHECK_AT_MOST,
   });
@@ -125,7 +125,13 @@ export async function checkSchedules(
   if (!page) return result;
 
   for (const post of due) {
-    const answer = await ask(db, () => readPost(page, post.externalId!, timeout));
+    // A Reel is a video on Facebook, and reports its state differently from a post.
+    const reel = post.content.format === "REEL";
+    const answer = await ask(db, async () => {
+      if (!reel) return readPost(page, post.externalId!, timeout);
+      const state = await readReel(page, post.externalId!, timeout);
+      return { isPublished: state.outcome === "published", scheduledFor: state.scheduledFor };
+    });
     if (answer === "unclear") break;
     const title = post.content.title;
     try {
@@ -145,7 +151,7 @@ export async function checkSchedules(
           db.publishedPost.create({
             data: {
               contentId: post.contentId, scheduledPostId: post.id, network: NETWORK, externalId: post.externalId,
-              url: `https://www.facebook.com/${encodeURIComponent(post.externalId!)}`, publishedAt: post.scheduledAt,
+              url: `https://www.facebook.com/${reel ? "reel/" : ""}${encodeURIComponent(post.externalId!)}`, publishedAt: post.scheduledAt,
             },
           }),
           db.content.update({

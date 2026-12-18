@@ -12,6 +12,14 @@ export function postText(c: Pick<Content, "question" | "options" | "caption" | "
     .join("\n\n");
 }
 
+/** A Reel's description: the video shows the puzzle, so only the caption and hashtags. */
+export function reelText(c: Pick<Content, "caption" | "hashtags">): string {
+  return [c.caption, c.hashtags]
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join("\n\n");
+}
+
 /** Facebook doesn't list WebP as accepted, so Cloudinary sends those as JPEG. */
 export function publishableImage(url: string): string {
   return url.replace(/\.webp$/i, ".jpg");
