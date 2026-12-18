@@ -1,12 +1,11 @@
 import { ListTodo } from "lucide-react";
 import Link from "next/link";
 import { ConfirmButton } from "@/components/ui/confirm-button";
-import { PreviewAction } from "@/components/ui/preview-action";
-import { inputClass, labelClass } from "@/components/ui/field";
+import { ScheduleButton } from "@/components/facebook/schedule-button";
 import type { Content, Status } from "@/lib/domain";
 import { formatList } from "@/lib/format";
 import { postText } from "@/lib/post-text";
-import { publishAction, removeAction } from "@/server/facebook/publish-actions";
+import { cancelScheduleAction, publishAction, removeAction } from "@/server/facebook/publish-actions";
 import { LargeImage } from "./thumbnail";
 import { canStep, canTransition, missingForReview, type ApprovalStep } from "@/lib/workflow";
 import { takeStepAction } from "@/server/content/actions";
@@ -15,17 +14,6 @@ type Post = Pick<
   Content,
   "id" | "title" | "category" | "format" | "script" | "status" | "updatedAt" | "type" | "question" | "options" | "answer" | "caption" | "hashtags" | "image" | "video"
 >;
-
-function DateTimeField({ id, timeZone }: { id: string; timeZone: string }) {
-  return (
-    <div className="mt-4">
-      <label htmlFor={id} className={labelClass}>
-        Date and time ({timeZone})
-      </label>
-      <input id={id} type="datetime-local" className={inputClass} />
-    </div>
-  );
-}
 
 function PublishButton({ content, pageName }: { content: Post; pageName: string | null }) {
   const note = "flex w-full gap-2 rounded-xl bg-clay/25 p-3 text-sm font-medium";
@@ -52,30 +40,30 @@ function PublishButton({ content, pageName }: { content: Post; pageName: string 
       action={publishAction}
       request={{ id: content.id, version: content.updatedAt }}
     >
-      Everyone who follows the Page can see it at once. You can only remove it on Facebook. This is exactly what will be posted:
+      Everyone who follows the Page can see it at once. You can remove it later with Remove from Facebook. This is exactly what
+      will be posted:
+      <PostPreview content={content} />
+    </ConfirmButton>
+  );
+}
+
+/** The image and the exact text Facebook gets. */
+function PostPreview({ content }: { content: Post }) {
+  return (
+    <>
       {content.image && (
         <div className="mt-4 max-w-56">
           <LargeImage category={content.category} image={content.image} title={content.title} />
         </div>
       )}
       <blockquote className="mt-4 max-h-48 overflow-y-auto rounded-xl border p-3 wrap-anywhere whitespace-pre-line">{postText(content)}</blockquote>
-    </ConfirmButton>
-  );
-}
-
-function FinalPost({ content }: { content: Post }) {
-  return (
-    <blockquote className="mt-4 max-h-48 overflow-y-auto rounded-xl border p-3 whitespace-pre-line">
-      {content.caption}
-      {"\n\n"}
-      {content.hashtags}
-    </blockquote>
+    </>
   );
 }
 
 /** Shows only the status changes the workflow allows from here. */
 /** Where publishing would go. Left out where publishing isn't offered, such as the approval queue. */
-export type PublishTarget = { pageName: string | null; busy: boolean };
+export type PublishTarget = { pageName: string | null; busy: boolean; scheduledAt: Date | null };
 
 export function StatusActions({ content, timeZone, publish }: { content: Post; timeZone: string; publish?: PublishTarget }) {
   // Nothing may change until Facebook's answer is known. The Facebook card explains what to do.
@@ -116,19 +104,16 @@ export function StatusActions({ content, timeZone, publish }: { content: Post; t
           {...step("APPROVED")}
         >
           Solve the puzzle yourself first, because Studio doesn&apos;t check the answer. Approving does not schedule or publish it.
-          <FinalPost content={content} />
+          <PostPreview content={content} />
         </ConfirmButton>
       )}
-      {(can("SCHEDULED") || scheduled) && (
-        <PreviewAction
-          label={scheduled ? "Change date" : "Schedule"}
-          confirmLabel={scheduled ? "Confirm new date" : "Confirm schedule"}
-          title={scheduled ? "Change the publishing date?" : `Schedule “${content.title}”?`}
-        >
-          Check the final text, then choose when it should go out.
-          <FinalPost content={content} />
-          <DateTimeField id={`date-${content.id}`} timeZone={timeZone} />
-        </PreviewAction>
+      {can("SCHEDULED") && publish?.pageName && content.format !== "REEL" && (
+        <ScheduleButton contentId={content.id} version={content.updatedAt} pageName={publish.pageName} timeZone={timeZone}>
+          <PostPreview content={content} />
+        </ScheduleButton>
+      )}
+      {scheduled && publish?.pageName && publish.scheduledAt && (
+        <ScheduleButton contentId={content.id} current={publish.scheduledAt} pageName={publish.pageName} timeZone={timeZone} />
       )}
       {content.status === "PUBLISHED" && publish && (
         <ConfirmButton
@@ -144,16 +129,20 @@ export function StatusActions({ content, timeZone, publish }: { content: Post; t
           you can edit it and publish it again. If you already deleted it on Facebook, this records that.
         </ConfirmButton>
       )}
-      {can("PUBLISHED") && publish && <PublishButton content={content} pageName={publish.pageName} />}
-      {scheduled && (
-        <PreviewAction
+      {/* Scheduled posts are published by Facebook, so publishing now would post it twice. */}
+      {content.status === "APPROVED" && publish && <PublishButton content={content} pageName={publish.pageName} />}
+      {scheduled && publish?.pageName && (
+        <ConfirmButton
           label="Cancel schedule"
-          confirmLabel="Yes, cancel the schedule"
           title="Cancel this scheduled post?"
+          confirmLabel="Yes, cancel it"
+          busyLabel="Cancelling…"
           variant="secondary"
+          action={cancelScheduleAction}
+          request={{ id: content.id }}
         >
-          It goes back to Approved. If you already scheduled it in Metricool, remove it there too.
-        </PreviewAction>
+          It&apos;s taken off Facebook&apos;s schedule and goes back to Approved, so you can schedule or publish it again.
+        </ConfirmButton>
       )}
       {content.status !== "IDEA" && canStep(content.status, "DRAFT") && (
         <ConfirmButton

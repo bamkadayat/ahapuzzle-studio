@@ -19,6 +19,7 @@ export function ConfirmButton<Request>({
   variant = "primary",
   action,
   request,
+  readRequest,
   goTo,
 }: {
   label: string;
@@ -30,7 +31,9 @@ export function ConfirmButton<Request>({
   busyLabel?: string;
   variant?: ButtonVariant;
   action: (request: Request) => Promise<Result>;
-  request: Request;
+  request?: Request;
+  /** For a dialog with its own fields: builds the request from them when confirmed. */
+  readRequest?: (dialog: HTMLDialogElement) => Request;
   /** Where to go afterwards, when the current page is about a deleted item. */
   goTo?: string;
 }) {
@@ -51,7 +54,7 @@ export function ConfirmButton<Request>({
     startAction(async () => {
       let result: Result;
       try {
-        result = await action(request);
+        result = await action(readRequest ? readRequest(ref.current!) : (request as Request));
       } catch {
         result = { ok: false, error: "We couldn't reach the server. Check your connection, then try again." };
       }
