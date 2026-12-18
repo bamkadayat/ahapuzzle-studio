@@ -24,6 +24,10 @@ export function fakeMeta() {
     postError: 0,
     deleteError: 0,
     deleted: [] as string[],
+    /** For reading and moving posts. */
+    readError: 0,
+    /** Scheduled posts that Facebook has since published. */
+    live: [] as string[],
     posts: [] as Record<string, string>[],
     scopes: ["pages_show_list", "pages_read_engagement", "pages_manage_posts"],
     valid: true,
@@ -65,7 +69,35 @@ export function fakeMeta() {
         if (meta.postError) return fail(meta.postError, meta.postError <= 2 ? 500 : 400);
         meta.posts.push({ path, ...params });
         const n = meta.posts.length;
-        return Response.json(path === "900/photos" ? { id: `photo${n}`, post_id: `900_${n}` } : { id: `900_${n}` });
+        // Like the real Page (2026-12-18): a scheduled photo comes back with only its own ID.
+        if (path === "900/photos") return Response.json(params.published === "false" ? { id: `${n}` } : { id: `photo${n}`, post_id: `900_${n}` });
+        return Response.json({ id: `900_${n}` });
+      }
+      const post = (id: string) => (/^900_\d+$/.test(id) && !meta.deleted.includes(id) ? meta.posts[Number(id.split("_")[1]) - 1] : undefined);
+      if (init.method === "GET" && path === "900/scheduled_posts") {
+        if (meta.hang)
+          return new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true }));
+        if (meta.readError) return fail(meta.readError, meta.readError <= 2 ? 500 : 400);
+        const data = meta.posts
+          .map((p, i) => ({ p, id: `900_${i + 1}` }))
+          .filter(({ p, id }) => p.published === "false" && !meta.deleted.includes(id) && !meta.live.includes(id))
+          .map(({ p, id }) => ({ id, message: p.message ?? p.caption, scheduled_publish_time: Number(p.scheduled_publish_time) }));
+        return Response.json({ data });
+      }
+      if ((init.method === "GET" || init.method === "POST") && /^900_\d+$/.test(path)) {
+        if (params.access_token !== PAGE_TOKEN) return fail(190);
+        if (meta.hang)
+          return new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true }));
+        if (meta.readError) return fail(meta.readError, meta.readError <= 2 ? 500 : 400);
+        const found = post(path);
+        // Reading a deleted post gives 10, as the real Page did.
+        if (!found) return fail(10);
+        if (init.method === "POST") {
+          found.scheduled_publish_time = params.scheduled_publish_time;
+          return Response.json({ success: true });
+        }
+        const isPublished = found.published !== "false" || meta.live.includes(path);
+        return Response.json({ id: path, is_published: isPublished, ...(found.scheduled_publish_time && { scheduled_publish_time: Number(found.scheduled_publish_time) }) });
       }
       if (init.method === "DELETE" && path === "555/permissions") return Response.json({ success: true });
       if (init.method === "DELETE" && /^900_\d+$/.test(path)) {

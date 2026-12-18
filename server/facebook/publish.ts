@@ -1,10 +1,13 @@
+import { formatDateTime } from "@/lib/dates";
+import { DEFAULT_TIME_ZONE } from "@/lib/defaults";
 import { postText, publishableImage } from "@/lib/post-text";
+import { scheduleProblem } from "@/lib/schedule";
 import { missingForReview } from "@/lib/workflow";
 import { OPEN_ATTEMPT } from "@/server/content/service";
 import { getContent } from "@/server/content/queries";
 import { Prisma, type PrismaClient } from "@/server/generated/prisma/client";
 import { markRefused, pageAccess } from "./connection";
-import { GraphError, publishPost } from "./graph";
+import { GraphError, listScheduled, publishPost } from "./graph";
 
 /**
  * Publishing one approved post, only when the admin asks. Each attempt is
@@ -21,6 +24,8 @@ export const UNCLEAR_CODES = new Set([1, 2]);
 
 export type PublishResult =
   | { url: string }
+  | { scheduledFor: Date }
+  | { badTime: string }
   | "missing"
   | "changed"
   | "not-approved"
@@ -36,8 +41,8 @@ const isUnique = (error: unknown) => error instanceof Prisma.PrismaClientKnownRe
 
 export async function publish(
   db: PrismaClient,
-  { id, version }: { id: string; version: Date },
-  { now = () => new Date(), timeout = PUBLISH_TIMEOUT } = {},
+  { id, version, at }: { id: string; version: Date; at?: Date },
+  { now = () => new Date(), timeout = PUBLISH_TIMEOUT, timeZone = DEFAULT_TIME_ZONE } = {},
 ): Promise<PublishResult> {
   const content = await getContent(db, id);
   if (!content) return "missing";
@@ -46,6 +51,8 @@ export async function publish(
   if (content.format === "REEL") return "reel";
   const missing = missingForReview(content);
   if (missing.length) return { missing };
+  const badTime = at && scheduleProblem(at, now());
+  if (badTime) return { badTime };
   const page = await pageAccess(db, now());
   if (!page) return "not-connected";
 
@@ -53,7 +60,7 @@ export async function publish(
   let attemptId: string;
   try {
     ({ id: attemptId } = await db.publishAttempt.create({
-      data: { contentId: id, network: NETWORK, pageId: page.pageId, ...post, startedAt: now() },
+      data: { contentId: id, network: NETWORK, pageId: page.pageId, ...post, scheduledFor: at ?? null, startedAt: now() },
       select: { id: true },
     }));
   } catch (error) {
@@ -72,7 +79,7 @@ export async function publish(
 
   let postId: string;
   try {
-    postId = await publishPost(page, post, timeout);
+    postId = await publishPost(page, post, timeout, at);
   } catch (error) {
     if (error instanceof GraphError && !UNCLEAR_CODES.has(error.code)) {
       await finish({ state: "FAILED", errorCode: error.code });
@@ -83,6 +90,10 @@ export async function publish(
     return "unclear";
   }
 
+  if (at) {
+    await db.$transaction(scheduled(db, { attemptId, contentId: id, title: content.title, postId, at, message: post.message, pageName: page.pageName, timeZone, now: now() }));
+    return { scheduledFor: at };
+  }
   const url = postUrl(postId);
   await db.$transaction([
     db.publishAttempt.update({ where: { id: attemptId }, data: { state: "SUCCEEDED", externalId: postId, finishedAt: now() } }),
@@ -95,30 +106,108 @@ export async function publish(
   return { url };
 }
 
+/** Records that Facebook accepted a post for later. Used after a send, and after finding a lost answer. */
+function scheduled(
+  db: PrismaClient,
+  s: { attemptId: string; contentId: string; title: string; postId: string; at: Date; message: string; pageName: string; timeZone: string; now: Date },
+) {
+  return [
+    db.publishAttempt.update({ where: { id: s.attemptId }, data: { state: "SUCCEEDED", externalId: s.postId, finishedAt: s.now } }),
+    db.scheduledPost.create({
+      data: {
+        contentId: s.contentId, network: NETWORK, scheduledAt: s.at, timeZone: s.timeZone, method: "FACEBOOK",
+        caption: s.message, idempotencyKey: s.attemptId, externalId: s.postId,
+      },
+    }),
+    db.content.update({
+      where: { id: s.contentId, status: "APPROVED" },
+      data: {
+        status: "SCHEDULED",
+        activity: { create: { action: `Scheduled on ${s.pageName} for ${formatDateTime(s.at, s.timeZone)}`, contentTitle: s.title } },
+      },
+    }),
+  ];
+}
+
+/**
+ * After an unclear answer to scheduling: Studio looks in the Page's scheduled
+ * posts for the same text and time. Found, it is recorded as scheduled; not
+ * found, as not scheduled, and the item can be scheduled again.
+ */
+export async function findLostSchedule(
+  db: PrismaClient,
+  attemptId: string,
+  { now = new Date(), timeout = PUBLISH_TIMEOUT, timeZone = DEFAULT_TIME_ZONE } = {},
+): Promise<"missing" | "running" | "too-late" | "not-connected" | "scheduled" | "not-scheduled" | { refused: number } | "unclear"> {
+  const attempt = await db.publishAttempt.findFirst({
+    where: { id: attemptId, ...OPEN_ATTEMPT, scheduledFor: { not: null } },
+    select: { contentId: true, state: true, startedAt: true, scheduledFor: true, message: true, content: { select: { title: true } } },
+  });
+  if (!attempt?.scheduledFor) return "missing";
+  if (attempt.state === "PENDING" && now.getTime() - attempt.startedAt.getTime() < STALE_AFTER) return "running";
+  // Once its time is near, it may leave the scheduled list by being published.
+  if (attempt.scheduledFor.getTime() - now.getTime() < 2 * 60_000) return "too-late";
+  const page = await pageAccess(db, now);
+  if (!page) return "not-connected";
+  let found;
+  try {
+    found = (await listScheduled(page, timeout)).find(
+      (p) => p.message === attempt.message && p.at !== null && Math.abs(p.at.getTime() - attempt.scheduledFor!.getTime()) < 60_000,
+    );
+  } catch (error) {
+    if (error instanceof GraphError && !UNCLEAR_CODES.has(error.code)) {
+      if (error.tokenRefused) await markRefused(db);
+      return { refused: error.code };
+    }
+    return "unclear";
+  }
+  const title = attempt.content.title;
+  try {
+    if (found) {
+      await db.$transaction(
+        scheduled(db, { attemptId, contentId: attempt.contentId, title, postId: found.id, at: attempt.scheduledFor, message: attempt.message, pageName: page.pageName, timeZone, now }),
+      );
+      return "scheduled";
+    }
+    await db.$transaction([
+      db.publishAttempt.update({ where: { id: attemptId, state: { in: OPEN_ATTEMPT.state.in } }, data: { state: "FAILED", finishedAt: now } }),
+      db.activityLog.create({ data: { action: "Checked: not scheduled on Facebook", contentId: attempt.contentId, contentTitle: title } }),
+    ]);
+    return "not-scheduled";
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === "P2025" || error.code === "P2002")) return "missing";
+    throw error;
+  }
+}
+
 export type Publishing = {
   /** The live post, if any. */
   published: { url: string | null; publishedAt: Date } | null;
-  /** "running": just sent. "unclear": the admin must check the Page. */
-  open: { id: string; state: "running" | "unclear"; startedAt: Date } | null;
+  /** "running": just sent. "unclear": the admin must check the Page. `scheduledFor` when it was meant for later. */
+  open: { id: string; state: "running" | "unclear"; startedAt: Date; scheduledFor: Date | null } | null;
+  /** Waiting on Facebook to publish it. */
+  scheduled: { at: Date; timeZone: string } | null;
   lastError: { code: number | null; at: Date } | null;
 };
 
 export async function getPublishing(db: PrismaClient, contentId: string, now = new Date()): Promise<Publishing> {
-  const [published, latest] = await Promise.all([
+  const [published, latest, schedule] = await Promise.all([
     db.publishedPost.findFirst({ where: { contentId, removedAt: null }, select: { url: true, publishedAt: true }, orderBy: { publishedAt: "desc" } }),
     db.publishAttempt.findFirst({
       where: { contentId },
-      select: { id: true, state: true, errorCode: true, startedAt: true, finishedAt: true },
+      select: { id: true, state: true, errorCode: true, startedAt: true, finishedAt: true, scheduledFor: true },
       orderBy: [{ startedAt: "desc" }, { id: "desc" }],
     }),
+    db.scheduledPost.findFirst({ where: { contentId, state: "ACTIVE" }, select: { scheduledAt: true, timeZone: true }, orderBy: { scheduledAt: "desc" } }),
   ]);
   const running = latest?.state === "PENDING" && now.getTime() - latest.startedAt.getTime() < STALE_AFTER;
   return {
     published,
     open:
       latest && (latest.state === "PENDING" || latest.state === "UNKNOWN")
-        ? { id: latest.id, state: running ? "running" : "unclear", startedAt: latest.startedAt }
+        ? { id: latest.id, state: running ? "running" : "unclear", startedAt: latest.startedAt, scheduledFor: latest.scheduledFor }
         : null,
+    scheduled: schedule && { at: schedule.scheduledAt, timeZone: schedule.timeZone },
     lastError: latest?.state === "FAILED" ? { code: latest.errorCode, at: latest.finishedAt ?? latest.startedAt } : null,
   };
 }

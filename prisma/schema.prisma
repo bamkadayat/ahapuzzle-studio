@@ -87,6 +87,8 @@ enum ScheduleState {
 enum PublishMethod {
   MANUAL
   METRICOOL_API
+  /// Facebook publishes it at the chosen time.
+  FACEBOOK
 }
 
 model Admin {
@@ -254,6 +256,8 @@ model PublishAttempt {
   externalId String?
   startedAt  DateTime     @default(now())
   finishedAt DateTime?
+  /// Set when Facebook was asked to publish it later instead of now.
+  scheduledFor DateTime?
   content    Content      @relation(fields: [contentId], references: [id], onDelete: Cascade)
 
   @@index([contentId, startedAt])
@@ -319,7 +323,7 @@ model ScheduledPost {
   caption        String
   /// Blocks a double click or retry from creating a second post.
   idempotencyKey String         @unique
-  /// The ID in Metricool, never mixed with our own IDs.
+  /// The post's ID on Facebook (or in Metricool), never mixed with our own IDs.
   externalId     String?
   lastError      String?
   createdAt      DateTime       @default(now())

@@ -149,18 +149,49 @@ export async function deletePost(page: { token: string }, postId: string, timeou
 const Posted = z.object({ id: z.string().min(1), post_id: z.string().min(1).optional() });
 
 /**
- * Publishes one post on the Page. Returns the post ID. Throws GraphError when
- * Meta refused, and any other error when the answer was lost.
+ * Publishes one post on the Page, now or, with `at`, at that moment. Returns
+ * the post ID. Throws GraphError when Meta refused, and any other error when
+ * the answer was lost.
  */
 export async function publishPost(
   page: { pageId: string; token: string },
   post: { message: string; imageUrl: string | null },
   timeout: number,
+  at?: Date,
 ): Promise<string> {
   const target = encodeURIComponent(page.pageId);
+  // Facebook publishes a scheduled post itself, at that second.
+  const later: Record<string, string> = at ? { published: "false", scheduled_publish_time: String(Math.floor(at.getTime() / 1000)) } : {};
   if (post.imageUrl) {
-    const result = await call(Posted, "POST", `${target}/photos`, page.token, { url: post.imageUrl, caption: post.message }, timeout);
-    return result.post_id ?? result.id;
+    const result = await call(Posted, "POST", `${target}/photos`, page.token, { url: post.imageUrl, caption: post.message, ...later }, timeout);
+    // A scheduled photo comes back without post_id. Its post's ID is the Page's ID and the photo's (tested 2026-12-18).
+    return result.post_id ?? `${page.pageId}_${result.id}`;
   }
-  return (await call(Posted, "POST", `${target}/feed`, page.token, { message: post.message }, timeout)).id;
+  return (await call(Posted, "POST", `${target}/feed`, page.token, { message: post.message, ...later }, timeout)).id;
+}
+
+/** Moves a scheduled post to another moment. */
+export async function reschedulePost(page: { token: string }, postId: string, at: Date, timeout: number): Promise<void> {
+  await call(z.unknown(), "POST", encodeURIComponent(postId), page.token, { scheduled_publish_time: String(Math.floor(at.getTime() / 1000)) }, timeout);
+}
+
+const PostState = z.object({ is_published: z.boolean(), scheduled_publish_time: z.number().optional() });
+
+/** Whether Facebook has published a scheduled post yet, and when it means to. */
+export async function readPost(page: { token: string }, postId: string, timeout: number) {
+  const state = await call(PostState, "GET", encodeURIComponent(postId), page.token, { fields: "is_published,scheduled_publish_time" }, timeout);
+  return {
+    isPublished: state.is_published,
+    scheduledFor: state.scheduled_publish_time ? new Date(state.scheduled_publish_time * 1000) : null,
+  };
+}
+
+const Scheduled = z.object({
+  data: z.array(z.object({ id: z.string(), message: z.string().optional(), scheduled_publish_time: z.number().optional() })),
+});
+
+/** The Page's scheduled posts, to find one whose answer was lost. */
+export async function listScheduled(page: { pageId: string; token: string }, timeout: number) {
+  const { data } = await call(Scheduled, "GET", `${encodeURIComponent(page.pageId)}/scheduled_posts`, page.token, { fields: "id,message,scheduled_publish_time", limit: "100" }, timeout);
+  return data.map((p) => ({ id: p.id, message: p.message ?? "", at: p.scheduled_publish_time ? new Date(p.scheduled_publish_time * 1000) : null }));
 }

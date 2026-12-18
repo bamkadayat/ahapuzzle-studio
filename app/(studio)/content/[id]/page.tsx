@@ -95,7 +95,7 @@ export default async function ContentDetailPage({ params }: PageProps<"/content/
           <StatusActions
             content={content}
             timeZone={timeZone}
-            publish={{ pageName: facebook.state === "connected" ? facebook.pageName : null, busy: publishing.open !== null }}
+            publish={{ pageName: facebook.state === "connected" ? facebook.pageName : null, busy: publishing.open !== null, scheduledAt: publishing.scheduled?.at ?? null }}
           />
         </div>
       </Card>
