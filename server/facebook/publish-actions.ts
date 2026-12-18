@@ -2,11 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { zonedMoment } from "@/lib/dates";
+import { DEFAULT_TIME_ZONE } from "@/lib/defaults";
 import { formatList } from "@/lib/format";
 import { publishError } from "@/lib/post-text";
 import { getAdmin } from "@/server/auth/session";
 import { db } from "@/server/data/db";
-import { publish, settle } from "./publish";
+import { findLostSchedule, publish, settle } from "./publish";
+import { cancelSchedule, checkSchedules, moveSchedule, type CancelResult, type MoveResult } from "./schedule";
 import { deleteEverywhere, removeFromFacebook, type RemoveResult } from "./remove";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -14,6 +17,7 @@ const SIGNED_OUT: Result = { ok: false, error: "You're signed out. Sign in again
 const Id = z.string().min(1).max(64);
 
 const PublishRequest = z.object({ id: Id, version: z.coerce.date() });
+const RemoveRequest = z.object({ id: Id });
 const SettleRequest = z.object({ attemptId: Id, link: z.string().trim().max(500).nullable() });
 
 async function run(work: () => Promise<Result>, failure: string): Promise<Result> {
@@ -28,27 +32,127 @@ async function run(work: () => Promise<Result>, failure: string): Promise<Result
   }
 }
 
+type Answer = Awaited<ReturnType<typeof publish>>;
+
+function publishMessage(result: Exclude<Answer, { url: string } | { scheduledFor: Date }>, later: boolean): string {
+  if (typeof result === "object" && "refused" in result) return publishError(result.refused);
+  if (typeof result === "object" && "badTime" in result) return result.badTime;
+  if (typeof result === "object") return `This isn't finished. Add ${formatList(result.missing)} first.`;
+  const MESSAGES: Record<typeof result, string> = {
+    missing: "This content no longer exists.",
+    changed: "This content changed after you opened it. Reload the page and check it again.",
+    "not-approved": later ? "Only approved content can be scheduled." : "Only approved content can be published.",
+    reel: "Reels can be published once Reel publishing is added.",
+    "not-connected": "Facebook isn't connected, or needs reconnecting. Open Settings first.",
+    busy: "This is already being sent to Facebook, or its result is unclear. Reload the page.",
+    unclear: later
+      ? "Facebook didn't answer in time, so it may or may not be scheduled. Reload the page, then select Check Facebook."
+      : "Facebook didn't answer in time, so the post may or may not be live. Check your Page before you do anything else. Nothing will be retried by itself.",
+  };
+  return MESSAGES[result];
+}
+
 export async function publishAction(request: unknown): Promise<Result> {
   if (!(await getAdmin())) return SIGNED_OUT;
   const parsed = PublishRequest.safeParse(request);
   if (!parsed.success) return { ok: false, error: "This request isn't valid. Reload the page, then try again." };
   return run(async () => {
     const result = await publish(db(), parsed.data);
-    if (typeof result === "object" && "url" in result) return { ok: true };
-    if (typeof result === "object" && "refused" in result) return { ok: false, error: publishError(result.refused) };
-    if (typeof result === "object") return { ok: false, error: `This isn't finished. Add ${formatList(result.missing)} first.` };
+    if (typeof result === "object" && ("url" in result || "scheduledFor" in result)) return { ok: true };
+    return { ok: false, error: publishMessage(result, false) };
+  }, "We couldn't publish this right now. Reload the page and check its status before trying again.");
+}
+
+/** `at` is the date-time field's text, in the Studio's time zone. */
+const ScheduleRequest = z.object({ id: Id, version: z.coerce.date(), at: z.string().max(20) });
+
+function readTime(at: string): Date | null {
+  return zonedMoment(at, DEFAULT_TIME_ZONE);
+}
+
+export async function scheduleAction(request: unknown): Promise<Result> {
+  if (!(await getAdmin())) return SIGNED_OUT;
+  const parsed = ScheduleRequest.safeParse(request);
+  if (!parsed.success) return { ok: false, error: "This request isn't valid. Reload the page, then try again." };
+  const at = readTime(parsed.data.at);
+  if (!at) return { ok: false, error: "Choose a date and a time." };
+  return run(async () => {
+    const result = await publish(db(), { ...parsed.data, at }, { timeZone: DEFAULT_TIME_ZONE });
+    if (typeof result === "object" && ("url" in result || "scheduledFor" in result)) return { ok: true };
+    return { ok: false, error: publishMessage(result, true) };
+  }, "We couldn't schedule this right now. Reload the page and check its status before trying again.");
+}
+
+const MoveRequest = z.object({ id: Id, at: z.string().max(20) });
+
+export async function moveScheduleAction(request: unknown): Promise<Result> {
+  if (!(await getAdmin())) return SIGNED_OUT;
+  const parsed = MoveRequest.safeParse(request);
+  if (!parsed.success) return { ok: false, error: "This request isn't valid. Reload the page, then try again." };
+  const at = readTime(parsed.data.at);
+  if (!at) return { ok: false, error: "Choose a date and a time." };
+  return run(async () => {
+    const result = await moveSchedule(db(), { contentId: parsed.data.id, at });
+    if (result === null) return { ok: true };
+    if (typeof result === "object" && "badTime" in result) return { ok: false, error: result.badTime };
+    return { ok: false, error: scheduleMessage(result) };
+  }, "We couldn't change the date right now. Reload the page and check it before trying again.");
+}
+
+export async function cancelScheduleAction(request: unknown): Promise<Result> {
+  if (!(await getAdmin())) return SIGNED_OUT;
+  const parsed = RemoveRequest.safeParse(request);
+  if (!parsed.success) return { ok: false, error: "This request isn't valid. Reload the page, then try again." };
+  return run(async () => {
+    const result = await cancelSchedule(db(), parsed.data.id);
+    return result === null ? { ok: true } : { ok: false, error: scheduleMessage(result) };
+  }, "We couldn't cancel it right now. Reload the page and check it before trying again.");
+}
+
+function scheduleMessage(result: Exclude<CancelResult | MoveResult, null | { badTime: string }>): string {
+  if (typeof result === "object") return `Facebook refused (error ${result.refused}). Nothing was changed. Try again, or change it in Meta Business Suite.`;
+  const MESSAGES: Record<typeof result, string> = {
+    missing: "This isn't scheduled any more. Reload the page.",
+    "too-late": "It's about to be published, so it can't be changed now. Reload the page in a minute.",
+    "not-connected": "Facebook isn't connected, or needs reconnecting. Open Settings first.",
+    unclear: "Facebook didn't answer in time. Reload the page to see the current time, then try again. Trying again is safe.",
+  };
+  return MESSAGES[result];
+}
+
+const FindRequest = z.object({ attemptId: Id });
+
+/** After an unclear answer to scheduling, looks for the post in the Page's scheduled posts. */
+export async function findLostScheduleAction(request: unknown): Promise<Result> {
+  if (!(await getAdmin())) return SIGNED_OUT;
+  const parsed = FindRequest.safeParse(request);
+  if (!parsed.success) return { ok: false, error: "This request isn't valid. Reload the page, then try again." };
+  return run(async () => {
+    const result = await findLostSchedule(db(), parsed.data.attemptId, { timeZone: DEFAULT_TIME_ZONE });
+    if (result === "scheduled" || result === "not-scheduled") return { ok: true };
+    if (typeof result === "object") return { ok: false, error: `Facebook refused to show its scheduled posts (error ${result.refused}).` };
     const MESSAGES: Record<typeof result, string> = {
-      missing: "This content no longer exists.",
-      changed: "This content changed after you opened it. Reload the page and check it again.",
-      "not-approved": "Only approved content can be published.",
-      reel: "Reels can be published once video upload is added.",
+      missing: "This was already checked. Reload the page.",
+      running: "Facebook may still answer. Wait a minute, then check.",
+      "too-late": "Its time is too close to check this way. Look at your Page, then answer below.",
       "not-connected": "Facebook isn't connected, or needs reconnecting. Open Settings first.",
-      busy: "This is already being published, or its result is unclear. Reload the page.",
-      unclear:
-        "Facebook didn't answer in time, so the post may or may not be live. Check your Page before you do anything else. Nothing will be retried by itself.",
+      unclear: "Facebook didn't answer in time. Try again in a minute.",
     };
     return { ok: false, error: MESSAGES[result] };
-  }, "We couldn't publish this right now. Reload the page and check its status before trying again.");
+  }, "We couldn't check Facebook right now. Try again in a minute.");
+}
+
+/** Asks Facebook about scheduled posts whose time has come. Safe to call often. */
+export async function checkSchedulesAction(): Promise<{ changed: boolean }> {
+  if (!(await getAdmin())) return { changed: false };
+  try {
+    const { published, gone } = await checkSchedules(db());
+    if (published || gone) revalidatePath("/", "layout");
+    return { changed: published + gone > 0 };
+  } catch (error) {
+    console.error("Checking schedules failed:", error instanceof Error ? error.name : "unknown error");
+    return { changed: false };
+  }
 }
 
 export async function settleAction(request: unknown): Promise<Result> {
@@ -64,7 +168,6 @@ export async function settleAction(request: unknown): Promise<Result> {
   }, "We couldn't save this right now. Try again in a minute.");
 }
 
-const RemoveRequest = z.object({ id: Id });
 
 export async function removeAction(request: unknown): Promise<Result> {
   if (!(await getAdmin())) return SIGNED_OUT;
