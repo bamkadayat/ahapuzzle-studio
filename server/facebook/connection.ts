@@ -1,3 +1,4 @@
+import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { decrypt, encrypt } from "@/server/crypto";
 import type { PrismaClient } from "@/server/generated/prisma/client";

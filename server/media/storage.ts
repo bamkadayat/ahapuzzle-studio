@@ -1,3 +1,4 @@
+import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { IMAGE_TYPES, type ImageFormat } from "@/lib/images";
 import type { VideoDetails } from "@/lib/videos";
