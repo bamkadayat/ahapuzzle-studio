@@ -1,9 +1,42 @@
 import { Ellipsis } from "lucide-react";
 import Link from "next/link";
 import { CategoryBadge, StatusBadge } from "@/components/ui/badge";
+import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Menu } from "@/components/ui/menu";
 import { formatDate } from "@/lib/dates";
 import { FORMAT_LABEL, LANGUAGE_LABEL, type ContentSummary } from "@/lib/domain";
+import { DELETABLE, editRule } from "@/lib/workflow";
+import { deleteContentAction } from "@/server/content/actions";
+import { deleteEverywhereAction } from "@/server/facebook/publish-actions";
+
+const MENU_ITEM = "flex min-h-10 w-full items-center rounded-lg px-3 text-left text-sm font-medium hover:bg-olive/15 focus-visible:outline-olive!";
+
+/** The same choices as on the item's own page. The server refuses while it's being sent to Facebook. */
+function DeleteItem({ item }: { item: ContentSummary }) {
+  const shared = {
+    label: "Delete",
+    accessibleLabel: `Delete ${item.title}`,
+    title: `Delete “${item.title}”?`,
+    busyLabel: "Deleting…",
+    triggerClassName: MENU_ITEM,
+    request: { id: item.id },
+  };
+  if (item.status === "PUBLISHED")
+    return (
+      <ConfirmButton {...shared} confirmLabel="Delete from Facebook and Studio" action={deleteEverywhereAction}>
+        It&apos;s published, so the post is deleted on Facebook first, with its likes and comments. Then this item is deleted
+        here. This can&apos;t be undone. If Facebook doesn&apos;t confirm, nothing is deleted.
+      </ConfirmButton>
+    );
+  if (DELETABLE.includes(item.status))
+    return (
+      <ConfirmButton {...shared} confirmLabel="Delete content" action={deleteContentAction}>
+        This can&apos;t be undone.
+      </ConfirmButton>
+    );
+  // Scheduled: the schedule is cancelled on the item's page first.
+  return null;
+}
 import { Thumbnail } from "./thumbnail";
 
 export function ContentTable({ items, timeZone }: { items: ContentSummary[]; timeZone: string }) {
@@ -65,11 +98,13 @@ export function ContentTable({ items, timeZone }: { items: ContentSummary[]; tim
                     trigger={<Ellipsis aria-hidden className="size-5" />}
                     triggerClassName="grid size-11 place-items-center rounded-xl hover:bg-olive/15"
                     items={[
-                      { label: "Open", href: `/content/${c.id}` },
-                      { label: "Edit", href: `/content/${c.id}/edit` },
+                      // Scheduled and published posts can't be edited, as on their own page.
+                      ...(editRule(c.status) === "locked" ? [] : [{ label: "Edit", href: `/content/${c.id}/edit` }]),
                       { label: "Duplicate", href: `/content/new?from=${c.id}` },
                     ]}
-                  />
+                  >
+                    <DeleteItem item={c} />
+                  </Menu>
                 </div>
               </td>
             </tr>

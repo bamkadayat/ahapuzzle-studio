@@ -17,6 +17,7 @@ export function ConfirmButton<Request>({
   confirmLabel = label,
   busyLabel = "Saving…",
   variant = "primary",
+  triggerClassName,
   action,
   request,
   readRequest,
@@ -30,6 +31,8 @@ export function ConfirmButton<Request>({
   confirmLabel?: string;
   busyLabel?: string;
   variant?: ButtonVariant;
+  /** Replaces the button look, for example to sit in a menu. */
+  triggerClassName?: string;
   action: (request: Request) => Promise<Result>;
   request?: Request;
   /** For a dialog with its own fields: builds the request from them when confirmed. */
@@ -70,7 +73,7 @@ export function ConfirmButton<Request>({
     <>
       <button
         type="button"
-        className={buttonClass(variant)}
+        className={triggerClassName ?? buttonClass(variant)}
         aria-label={accessibleLabel}
         onClick={() => {
           setError("");
