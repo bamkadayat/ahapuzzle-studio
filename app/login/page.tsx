@@ -24,8 +24,8 @@ export default function LoginPage() {
   return (
     <main className="grid min-h-dvh place-items-center px-4 py-12 sm:px-8">
       <div className="w-full max-w-xl">
-        <FullLogo className="mx-auto mb-6 h-auto w-44 sm:w-52" />
         <section className="rounded-3xl border bg-cornsilk p-6 sm:p-12">
+          <FullLogo className="mx-auto mb-5 h-auto w-28 sm:w-32" />
           <h1 className="text-center text-3xl font-extrabold tracking-tight sm:text-4xl">Welcome back</h1>
           <p className="mt-2 text-center text-lg">Sign in to your AhaPuzzle Studio</p>
           <LoginForm />
