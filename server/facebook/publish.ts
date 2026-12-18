@@ -101,14 +101,11 @@ export type Publishing = {
   /** "running": just sent. "unclear": the admin must check the Page. */
   open: { id: string; state: "running" | "unclear"; startedAt: Date } | null;
   lastError: { code: number | null; at: Date } | null;
-  /** It was on Facebook at some point, so Studio keeps it for the record. */
-  everPublished: boolean;
 };
 
 export async function getPublishing(db: PrismaClient, contentId: string, now = new Date()): Promise<Publishing> {
-  const [published, anyPost, latest] = await Promise.all([
+  const [published, latest] = await Promise.all([
     db.publishedPost.findFirst({ where: { contentId, removedAt: null }, select: { url: true, publishedAt: true }, orderBy: { publishedAt: "desc" } }),
-    db.publishedPost.findFirst({ where: { contentId }, select: { id: true } }),
     db.publishAttempt.findFirst({
       where: { contentId },
       select: { id: true, state: true, errorCode: true, startedAt: true, finishedAt: true },
@@ -118,7 +115,6 @@ export async function getPublishing(db: PrismaClient, contentId: string, now = n
   const running = latest?.state === "PENDING" && now.getTime() - latest.startedAt.getTime() < STALE_AFTER;
   return {
     published,
-    everPublished: anyPost !== null,
     open:
       latest && (latest.state === "PENDING" || latest.state === "UNKNOWN")
         ? { id: latest.id, state: running ? "running" : "unclear", startedAt: latest.startedAt }
