@@ -90,6 +90,16 @@ If you're locked out, run `pnpm admin:setup`. It removes the block.
 - Deleting can't be undone. The activity log keeps the title.
 - A change and its activity record are saved together, or not at all.
 
+## Publishing to Facebook
+
+- **Publish to Facebook** appears only on approved posts. It shows exactly what will be posted and asks first. Nothing is published on a timer.
+- With an image, Facebook gets the image link and the caption. Without one, the question and options go in the text. WebP images are sent as JPEG.
+- Each attempt is saved before Facebook is asked, and only one can be open per item, so a double click can't post twice.
+- Content becomes Published only when Facebook returns a post ID.
+- Netlify stops a request after about 10 seconds, so Facebook gets 7. If no answer comes, the result is unclear: the item is locked until you check the Page and say whether the post is there. Nothing is retried by itself.
+- Reels wait for video upload.
+- The Meta app must be **Live**, or only people with a role in the app see the posts.
+
 ## Import from ChatGPT
 
 ChatGPT creates the content. Studio receives, reviews, approves, publishes and measures it, and never generates content itself.
@@ -113,7 +123,7 @@ ChatGPT creates the content. Studio receives, reviews, approves, publishes and m
 
 ## Facebook
 
-Connecting never publishes anything. Publishing from the app is the next step.
+Connecting never publishes anything.
 
 1. In the Meta app, add the value of `META_REDIRECT_URI` as a valid OAuth redirect URI.
 2. Set `META_APP_ID`, `META_APP_SECRET`, `META_REDIRECT_URI` and `TOKEN_ENCRYPTION_KEY` (see `.env.example`).
