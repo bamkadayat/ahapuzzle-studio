@@ -6,7 +6,7 @@ import { inputClass, labelClass } from "@/components/ui/field";
 import type { Content, Status } from "@/lib/domain";
 import { formatList } from "@/lib/format";
 import { postText } from "@/lib/post-text";
-import { deleteEverywhereAction, publishAction, removeAction } from "@/server/facebook/publish-actions";
+import { publishAction, removeAction } from "@/server/facebook/publish-actions";
 import { LargeImage } from "./thumbnail";
 import { canStep, canTransition, missingForReview, type ApprovalStep } from "@/lib/workflow";
 import { takeStepAction } from "@/server/content/actions";
@@ -142,22 +142,6 @@ export function StatusActions({ content, timeZone, publish }: { content: Post; t
         >
           The post is deleted on the Page, with its likes and comments. Studio keeps this item and sets it back to Approved, so
           you can edit it and publish it again. If you already deleted it on Facebook, this records that.
-        </ConfirmButton>
-      )}
-      {content.status === "PUBLISHED" && publish && (
-        <ConfirmButton
-          label="Delete everywhere"
-          title={`Delete “${content.title}” everywhere?`}
-          confirmLabel="Delete everywhere"
-          busyLabel="Deleting…"
-          variant="secondary"
-          action={deleteEverywhereAction}
-          request={{ id: content.id }}
-          goTo="/content"
-        >
-          The post is deleted on {publish.pageName ?? "Facebook"}, with its likes and comments, and this item is deleted in Studio with
-          its history. The activity log keeps a line with the title. This can&apos;t be undone. If Facebook doesn&apos;t confirm,
-          nothing is deleted.
         </ConfirmButton>
       )}
       {can("PUBLISHED") && publish && <PublishButton content={content} pageName={publish.pageName} />}
