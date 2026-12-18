@@ -1,11 +1,10 @@
 import { ChartColumn } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AnalyticsRefresh } from "@/components/facebook/analytics-refresh";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { inputClass, labelClass } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
-import { PreviewAction } from "@/components/ui/preview-action";
 import { formatDate } from "@/lib/dates";
 import { engagementRate, type Metrics, type PublishedPost } from "@/lib/domain";
 import { formatNumber, formatPercent } from "@/lib/format";
@@ -39,6 +38,7 @@ export default async function AnalyticsPage() {
   return (
     <>
       <PageHeader title="Analytics" description="Results for your newest published posts." />
+      <AnalyticsRefresh />
       {posts.length === 0 ? (
         <EmptyState icon={ChartColumn} title="No published posts yet">
           <p>Results appear here after you publish a post.</p>
@@ -104,9 +104,6 @@ export default async function AnalyticsPage() {
                     <th scope="col" className="px-3 py-2.5 text-right">
                       Engagement
                     </th>
-                    <th scope="col">
-                      <span className="sr-only">Actions</span>
-                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -126,34 +123,15 @@ export default async function AnalyticsPage() {
                       <td className="px-3 py-2 text-right tabular-nums">
                         <Value value={p.metrics && engagementRate(p.metrics)} format={formatPercent} />
                       </td>
-                      <td className="py-2 text-right">
-                        <PreviewAction label="Update" confirmLabel="Save metrics" title={`Metrics for “${p.title}”`} variant="quiet">
-                          Leave a field empty if the number isn&apos;t available. Enter 0 only for a real zero.
-                          <div className="mt-4 grid grid-cols-2 gap-3">
-                            {METRICS.map((m) => (
-                              <div key={m.key}>
-                                <label htmlFor={`${p.id}-${m.key}`} className={labelClass}>
-                                  {m.label}
-                                </label>
-                                <input
-                                  id={`${p.id}-${m.key}`}
-                                  type="number"
-                                  min={0}
-                                  step={1}
-                                  defaultValue={p.metrics?.[m.key] ?? ""}
-                                  className={inputClass}
-                                />
-                              </div>
-                            ))}
-                          </div>
-                        </PreviewAction>
-                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <p className="mt-4 text-sm">Engagement is reactions, comments and shares divided by reach.</p>
+            <p className="mt-4 text-sm">
+              Reach is how many people saw it, and views how often it was seen. Engagement is reactions, comments and shares divided by
+              reach. &ldquo;Not available&rdquo; means Facebook didn&apos;t give that number.
+            </p>
           </Card>
         </>
       )}
