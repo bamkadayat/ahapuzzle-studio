@@ -9,7 +9,7 @@ import { getContent } from "./queries";
  * Database changes to content. Each one is a single Prisma call, which runs in
  * a transaction, so the content and its activity record succeed or fail together.
  */
-export type Refusal = "missing" | "locked" | "changed" | "no-image" | "publishing";
+export type Refusal = "missing" | "locked" | "changed" | "no-image" | "publishing" | "has-history";
 
 /** An attempt that is still running or has an unclear result. Content with one can't change. */
 export const OPEN_ATTEMPT = { state: { in: ["PENDING", "UNKNOWN"] } } satisfies Prisma.PublishAttemptWhereInput;
@@ -106,6 +106,8 @@ export async function deleteContent(db: PrismaClient, id: string): Promise<Refus
     return null;
   } catch (error) {
     if (isNoMatch(error)) return "locked";
+    // It was published before, and that record is kept.
+    if (hasCode(error, "P2003")) return "has-history";
     throw error;
   }
 }

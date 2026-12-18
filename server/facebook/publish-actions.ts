@@ -7,6 +7,7 @@ import { publishError } from "@/lib/post-text";
 import { getAdmin } from "@/server/auth/session";
 import { db } from "@/server/data/db";
 import { publish, settle } from "./publish";
+import { removeFromFacebook } from "./remove";
 
 type Result = { ok: true } | { ok: false; error: string };
 const SIGNED_OUT: Result = { ok: false, error: "You're signed out. Sign in again in another tab, then try once more." };
@@ -61,4 +62,24 @@ export async function settleAction(request: unknown): Promise<Result> {
     if (refusal === "missing") return { ok: false, error: "This was already settled. Reload the page." };
     return { ok: true };
   }, "We couldn't save this right now. Try again in a minute.");
+}
+
+const RemoveRequest = z.object({ id: Id });
+
+export async function removeAction(request: unknown): Promise<Result> {
+  if (!(await getAdmin())) return SIGNED_OUT;
+  const parsed = RemoveRequest.safeParse(request);
+  if (!parsed.success) return { ok: false, error: "This request isn't valid. Reload the page, then try again." };
+  return run(async () => {
+    const result = await removeFromFacebook(db(), parsed.data.id);
+    if (result === null) return { ok: true };
+    if (typeof result === "object") return { ok: false, error: `Facebook refused to remove it (error ${result.refused}). Remove it on the Page instead, then try again here.` };
+    const MESSAGES: Record<typeof result, string> = {
+      missing: "This content no longer exists.",
+      "not-published": "This isn't published on Facebook any more. Reload the page.",
+      "not-connected": "Facebook isn't connected, or needs reconnecting. Open Settings first.",
+      unclear: "Facebook didn't answer in time. Check the Page, then try again. Trying again is safe.",
+    };
+    return { ok: false, error: MESSAGES[result] };
+  }, "We couldn't remove it right now. Check the Page, then try again.");
 }

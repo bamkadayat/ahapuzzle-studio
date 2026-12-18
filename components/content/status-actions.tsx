@@ -6,7 +6,7 @@ import { inputClass, labelClass } from "@/components/ui/field";
 import type { Content, Status } from "@/lib/domain";
 import { formatList } from "@/lib/format";
 import { postText } from "@/lib/post-text";
-import { publishAction } from "@/server/facebook/publish-actions";
+import { publishAction, removeAction } from "@/server/facebook/publish-actions";
 import { LargeImage } from "./thumbnail";
 import { canStep, canTransition, missingForReview, type ApprovalStep } from "@/lib/workflow";
 import { takeStepAction } from "@/server/content/actions";
@@ -129,6 +129,20 @@ export function StatusActions({ content, timeZone, publish }: { content: Post; t
           <FinalPost content={content} />
           <DateTimeField id={`date-${content.id}`} timeZone={timeZone} />
         </PreviewAction>
+      )}
+      {content.status === "PUBLISHED" && publish && (
+        <ConfirmButton
+          label="Remove from Facebook"
+          title={`Remove this post from ${publish.pageName ?? "Facebook"}?`}
+          confirmLabel="Remove from Facebook"
+          busyLabel="Removing…"
+          variant="secondary"
+          action={removeAction}
+          request={{ id: content.id }}
+        >
+          The post is deleted on the Page, with its likes and comments. Studio keeps this item and sets it back to Approved, so
+          you can edit it and publish it again. If you already deleted it on Facebook, this records that.
+        </ConfirmButton>
       )}
       {can("PUBLISHED") && publish && <PublishButton content={content} pageName={publish.pageName} />}
       {scheduled && (

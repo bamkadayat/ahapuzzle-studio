@@ -141,6 +141,11 @@ export async function revoke(userId: string): Promise<void> {
   await call(z.unknown(), "DELETE", `${encodeURIComponent(userId)}/permissions`, app().token);
 }
 
+/** Deletes a post the app published. Throws GraphError when Meta refused, including when it is already gone. */
+export async function deletePost(page: { token: string }, postId: string, timeout: number): Promise<void> {
+  await call(z.unknown(), "DELETE", encodeURIComponent(postId), page.token, {}, timeout);
+}
+
 const Posted = z.object({ id: z.string().min(1), post_id: z.string().min(1).optional() });
 
 /**

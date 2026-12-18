@@ -53,7 +53,7 @@ export default async function ContentDetailPage({ params }: PageProps<"/content/
         <Link href={`/content/new?from=${content.id}`} className={buttonClass("secondary")}>
           <Copy aria-hidden className="size-4" /> Duplicate
         </Link>
-        {DELETABLE.includes(content.status) && (
+        {DELETABLE.includes(content.status) && !publishing.everPublished && (
           <ConfirmButton
             label="Delete"
             title={`Delete “${content.title}”?`}
