@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { IMAGE_TYPES, type ImageFormat } from "@/lib/images";
+import type { VideoDetails } from "@/lib/videos";
 
 /**
  * The only module that talks to Cloudinary. The API secret stays here: the
@@ -24,11 +25,14 @@ export function sign(fields: Record<string, string>, secret: string): string {
   return createHash("sha1").update(text + secret).digest("hex");
 }
 
-function signed(fields: Record<string, string>) {
+/** Cloudinary keeps images and videos apart, and each has its own address. */
+export type Resource = "image" | "video";
+
+function signed(fields: Record<string, string>, resource: Resource = "image") {
   const { cloud, key, secret } = account();
   const all = { ...fields, timestamp: String(Math.floor(Date.now() / 1000)) };
   return {
-    endpoint: `https://api.cloudinary.com/v1_1/${cloud}/image`,
+    endpoint: `https://api.cloudinary.com/v1_1/${cloud}/${resource}`,
     fields: { ...all, api_key: key, signature: sign(all, secret) } as Record<string, string>,
   };
 }
@@ -48,26 +52,58 @@ export function allowUpload(): UploadPermission {
   return { url: `${endpoint}/upload`, fields, storageKey };
 }
 
+/** Only MP4. The file is kept exactly as sent, so Cloudinary does no paid video processing. */
+export function allowVideoUpload(): UploadPermission {
+  const storageKey = `${FOLDER}/${randomBytes(18).toString("base64url")}`;
+  const { endpoint, fields } = signed({ public_id: storageKey, overwrite: "false", allowed_formats: "mp4" }, "video");
+  return { url: `${endpoint}/upload`, fields, storageKey };
+}
+
 export type StoredImage = { url: string; format: ImageFormat; width: number; height: number; sizeBytes: number };
 
 /** Asks Cloudinary what was really stored, instead of trusting the browser. */
 export async function findStored(storageKey: string): Promise<StoredImage | null> {
+  const found = await details("image", storageKey);
+  if (!found) return null;
+  const { secure_url: url, format, width, height, bytes: sizeBytes } = found;
+  if (!(format in IMAGE_TYPES)) return null;
+  return { url, format, width, height, sizeBytes };
+}
+
+export type StoredVideo = VideoDetails & { url: string };
+
+/** Size, length and shape as Cloudinary measured them. A phone video turned on its side counts as turned. */
+export async function findStoredVideo(storageKey: string): Promise<StoredVideo | null> {
+  const found = await details("video", storageKey);
+  if (!found || found.format !== "mp4" || !found.duration) return null;
+  const turned = Math.abs(Number(found.rotation ?? 0)) % 180 === 90;
+  return {
+    url: found.secure_url,
+    width: turned ? found.height : found.width,
+    height: turned ? found.width : found.height,
+    durationMs: Math.round(found.duration * 1000),
+    sizeBytes: found.bytes,
+    frameRate: typeof found.frame_rate === "number" ? found.frame_rate : null,
+  };
+}
+
+async function details(resource: Resource, storageKey: string) {
   const { cloud, key, secret } = account();
-  const response = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/resources/image/upload/${encodeURIComponent(storageKey)}`, {
+  // Without media_metadata, Cloudinary leaves out a video's length and frame rate.
+  const query = resource === "video" ? "?media_metadata=true" : "";
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/resources/${resource}/upload/${encodeURIComponent(storageKey)}${query}`, {
     headers: { Authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString("base64")}` },
     cache: "no-store",
     signal: AbortSignal.timeout(TIMEOUT),
   });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`Cloudinary answered ${response.status}.`);
-  const { secure_url: url, format, width, height, bytes: sizeBytes } = await response.json();
-  if (!(format in IMAGE_TYPES)) return null;
-  return { url, format, width, height, sizeBytes };
+  return response.json();
 }
 
 /** Succeeds when the file is already gone, so a failed delete can be tried again. */
-export async function removeStored(storageKey: string): Promise<void> {
-  const { endpoint, fields } = signed({ public_id: storageKey, invalidate: "true" });
+export async function removeStored(storageKey: string, resource: Resource = "image"): Promise<void> {
+  const { endpoint, fields } = signed({ public_id: storageKey, invalidate: "true" }, resource);
   const response = await fetch(`${endpoint}/destroy`, {
     method: "POST",
     body: new URLSearchParams(fields),

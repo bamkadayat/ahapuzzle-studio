@@ -1,5 +1,6 @@
 /** Shared vocabulary for content. Safe to import from client components. */
 import type { ImageRef } from "./images";
+import type { VideoRef } from "./videos";
 
 export const STATUSES = [
   "IDEA",
@@ -107,6 +108,8 @@ export type Content = ContentSummary & {
   options: ContentOption[];
   /** Only for a reel. */
   script: ReelScript | null;
+  /** Only for a reel. */
+  video: VideoRef | null;
   caption: string;
   /** Space-separated, each starting with "#". */
   hashtags: string;

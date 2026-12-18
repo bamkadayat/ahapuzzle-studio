@@ -62,10 +62,12 @@ export const ContentInput = z
     caption: text(LIMITS.caption),
     hashtags: Hashtags,
     imageId: z.string().min(1).max(64).nullable(),
+    /** Only for a reel. ChatGPT never sends one, so it may be left out. */
+    videoId: z.string().min(1).max(64).nullable().default(null),
     options: z.unknown(),
     script: Script,
   })
-  .transform((input) => (input.format === "REEL" ? input : { ...input, script: null }))
+  .transform((input) => (input.format === "REEL" ? input : { ...input, script: null, videoId: null }))
   .transform((input, ctx) => {
     // Other puzzle types have no options, so hidden ones are dropped instead of checked.
     if (input.type !== "MULTIPLE_CHOICE") return { ...input, options: [] };
