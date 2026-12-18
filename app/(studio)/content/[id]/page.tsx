@@ -20,6 +20,7 @@ import { formatDateTime } from "@/lib/dates";
 import { DIFFICULTY_LABEL, FORMAT_LABEL, LANGUAGE_LABEL, PUZZLE_TYPE_LABEL } from "@/lib/domain";
 import { DELETABLE, editRule } from "@/lib/workflow";
 import { deleteContentAction } from "@/server/content/actions";
+import { deleteEverywhereAction } from "@/server/facebook/publish-actions";
 import { getContent, getFacebookStatus, getOriginal, getPublishing, getTimeZone, listContentActivity } from "@/server/data/content";
 
 export async function generateMetadata({ params }: PageProps<"/content/[id]">): Promise<Metadata> {
@@ -56,6 +57,22 @@ export default async function ContentDetailPage({ params }: PageProps<"/content/
         <Link href={`/content/new?from=${content.id}`} className={buttonClass("secondary")}>
           <Copy aria-hidden className="size-4" /> Duplicate
         </Link>
+        {content.status === "PUBLISHED" && publishing.open === null && (
+          <ConfirmButton
+            label="Delete"
+            title={`Delete “${content.title}”?`}
+            confirmLabel="Delete from Facebook and Studio"
+            busyLabel="Deleting…"
+            variant="secondary"
+            action={deleteEverywhereAction}
+            request={{ id: content.id }}
+            goTo="/content"
+          >
+            It&apos;s published, so the post is deleted on {facebook.pageName ?? "Facebook"} first, with its likes and comments. Then
+            this item is deleted here. The activity log keeps a line with the title. This can&apos;t be undone. If Facebook
+            doesn&apos;t confirm, nothing is deleted.
+          </ConfirmButton>
+        )}
         {DELETABLE.includes(content.status) && (
           <ConfirmButton
             label="Delete"

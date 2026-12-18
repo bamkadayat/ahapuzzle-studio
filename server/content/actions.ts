@@ -16,7 +16,7 @@ const REFUSED: Record<Refusal, string> = {
   locked: "Scheduled and published posts can't be changed or deleted.",
   "no-image": "The chosen image or video was deleted. Choose another one, then save again.",
   "no-video": "The chosen video was deleted. Upload it again, then save.",
-  "still-live": "This is still on Facebook. Use Delete everywhere, or remove it from Facebook first.",
+  "still-live": "This is still on Facebook. Delete it from its page, which removes it from Facebook first.",
   publishing: "This is being published to Facebook, or the result is unclear. Settle that on this page first.",
   changed: "This content was changed somewhere else after you opened it. Copy your text, reload the page, then try again.",
 };

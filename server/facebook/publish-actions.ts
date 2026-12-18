@@ -97,7 +97,7 @@ export async function deleteEverywhereAction(request: unknown): Promise<Result> 
     const result = await deleteEverywhere(db(), parsed.data.id);
     if (result === null) return { ok: true };
     if (typeof result === "object" && "kept" in result)
-      return { ok: false, error: "It was removed from Facebook and is back to Approved, but we couldn't delete it here. Reload the page, then select Delete." };
+      return { ok: false, error: "It was removed from Facebook and is back to Approved, but we couldn't delete it here. Reload the page, then select Delete again." };
     return { ok: false, error: `Nothing was deleted. ${removeError(result)}` };
   }, "We couldn't finish this. Reload the page to see what changed, then try again.");
 }
