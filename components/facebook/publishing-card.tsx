@@ -5,6 +5,7 @@ import { publishError } from "@/lib/post-text";
 import type { Publishing } from "@/server/facebook/publish";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { findLostScheduleAction } from "@/server/facebook/publish-actions";
+import { ReelProgress } from "./reel-progress";
 import { SettleForm } from "./settle-form";
 
 export function PublishingCard({ publishing, pageName, timeZone }: { publishing: Publishing; pageName: string; timeZone: string }) {
@@ -31,7 +32,8 @@ export function PublishingCard({ publishing, pageName, timeZone }: { publishing:
             when Studio is closed. It shows as published here after that.
           </p>
         )}
-        {open?.state === "running" && (
+        {open?.reel && <ReelProgress attemptId={open.id} step={open.reel} later={open.scheduledFor !== null} />}
+        {open?.state === "running" && !open.reel && (
           <p role="status">
             {open.scheduledFor ? "Being scheduled now." : "Being published now."} Reload this page in a minute to see the result.
           </p>

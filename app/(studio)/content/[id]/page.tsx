@@ -46,10 +46,12 @@ export default async function ContentDetailPage({ params }: PageProps<"/content/
     ["Approved", content.approvedAt],
   ] as const;
 
+  const sending = publishing.open !== null;
   return (
     <>
       <PageHeader title={content.title}>
-        {editRule(content.status) !== "locked" && (
+        {/* While something is on its way to Facebook, nothing may change. The Facebook card explains what's happening. */}
+        {editRule(content.status) !== "locked" && !sending && (
           <Link href={`/content/${content.id}/edit`} className={buttonClass("secondary")}>
             <Pencil aria-hidden className="size-4" /> Edit
           </Link>
@@ -73,7 +75,7 @@ export default async function ContentDetailPage({ params }: PageProps<"/content/
             doesn&apos;t confirm, nothing is deleted.
           </ConfirmButton>
         )}
-        {DELETABLE.includes(content.status) && (
+        {DELETABLE.includes(content.status) && !sending && (
           <ConfirmButton
             label="Delete"
             title={`Delete “${content.title}”?`}
