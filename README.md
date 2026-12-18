@@ -2,7 +2,7 @@
 
 Private content studio for AhaPuzzle: plan, review, schedule and track puzzles and quizzes.
 
-**Status:** Phase 6 of 9 is done. Login works. Content can be created, edited, reviewed and approved, with images. Approved posts and Reels can be published on Facebook now or scheduled for later, and their numbers are read back from Facebook.
+**Status:** all 9 phases are done. Content comes in from ChatGPT, is reviewed and approved here, published or scheduled on Facebook as posts and Reels, and its numbers are read back from Facebook. Nothing is approved or published without an explicit action by the admin.
 
 ## Run it locally
 
@@ -81,6 +81,21 @@ This asks for an email and a password, and signs out every device. Sessions last
 - **Anyone who knows the admin email can trigger the block.** That is the cost of blocking by email, so keep the address private.
 
 If you're locked out, run `pnpm admin:setup`. It removes the block.
+
+### Security review (Phase 9, 2026-12-18)
+
+Checked across the whole app:
+
+- **Every server action and route checks the login first.** The two exceptions are signing in (behind the limits above) and the Facebook callback, which accepts nothing unless its one-time state matches the admin's session.
+- **SQL:** Prisma's query API everywhere, plus three tagged-template queries in the login code, which Prisma sends as parameters. No SQL is built from strings.
+- **Input:** every action validates with Zod on the server, whatever the browser checked.
+- **Secrets stay on the server.** Files holding them import `server-only`, so the build fails if browser code ever imports them. Facebook tokens are stored encrypted (AES-256-GCM, each labelled with its purpose). Logs record only an error's type, never its message, which could contain a token.
+- **Session cookie:** HttpOnly, Secure in production, SameSite=Lax. Logout is a POST, so another site can't sign you out.
+- **Uploads:** each signature allows one new file with a random name, image formats or MP4 only, never overwriting. The server then checks what Cloudinary really stored.
+- **Headers:** no framing, no type sniffing, same-origin referrers; Netlify adds HSTS. There is no script policy beyond that: React escapes all text, and a nonce-based policy would stop pages from being cached.
+- **Dependencies:** `pnpm audit --prod` found no known vulnerabilities.
+- **To check on the host:** `CLIENT_IP_HEADER` must name a header visitors can't set (`x-nf-client-connection-ip` on Netlify). Otherwise the per-visitor limit can be dodged; the per-email lock still holds.
+- **Secrets that were once shown in a chat** should be replaced: the Turso token, the Cloudinary secret, the Meta app secret and `TOKEN_ENCRYPTION_KEY` (changing that key means connecting Facebook again).
 
 ## Saving content
 
@@ -174,6 +189,15 @@ Image files are in Cloudinary. The database holds only their link and details.
 - Anyone with an image's link can open it, also before it is published. The names are long and random, so links can't be guessed.
 - Images are saved again on arrival, at most 4096 pixels wide or high. This removes hidden details, such as where a photo was taken.
 - An image that content uses can't be deleted.
+
+## Deploying
+
+The site runs on Netlify. Each production deploy costs 15 credits, and the free plan has 300 a month (about 20 deploys); running the site costs far less.
+
+1. Merge the finished work into `main`. Bundle small changes with a bigger feature rather than deploying them alone.
+2. If the work adds a migration, run `pnpm db:migrate` against the live database first. Migrations only add columns, so the running site keeps working.
+3. Deploy: automatically on merge, or with builds stopped (Site configuration → Build & deploy) through **Deploys → Trigger deploy**.
+4. Open the live site and check the change.
 
 ## Checks
 
