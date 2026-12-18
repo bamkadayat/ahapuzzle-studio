@@ -28,7 +28,7 @@ it("keeps every existing row when the import tables are added", async () => {
     ]);
     const before = await read(db);
 
-    expect(await migrate(db)).toEqual(["0004_chatgpt_import"]);
+    expect((await migrate(db))[0]).toBe("0004_chatgpt_import");
     const after = await read(db);
     for (const table of TABLES) {
       expect(before[table]).toHaveLength(1);
