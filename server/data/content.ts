@@ -5,6 +5,7 @@ import { DEFAULT_TIME_ZONE } from "@/lib/defaults";
 import { requireAdmin } from "@/server/auth/session";
 import * as queries from "@/server/content/queries";
 import * as facebook from "@/server/facebook/connection";
+import { getPublishing as publishing } from "@/server/facebook/publish";
 import * as media from "@/server/media/queries";
 import { db } from "./db";
 
@@ -92,4 +93,8 @@ export async function getFacebookStatus() {
 export async function listFacebookPages() {
   const database = await admin();
   return facebook.listPageChoices(database).catch(() => null);
+}
+
+export async function getPublishing(id: string) {
+  return publishing(await admin(), id);
 }

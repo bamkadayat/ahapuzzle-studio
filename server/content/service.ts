@@ -9,7 +9,11 @@ import { getContent } from "./queries";
  * Database changes to content. Each one is a single Prisma call, which runs in
  * a transaction, so the content and its activity record succeed or fail together.
  */
-export type Refusal = "missing" | "locked" | "changed" | "no-image";
+export type Refusal = "missing" | "locked" | "changed" | "no-image" | "publishing";
+
+/** An attempt that is still running or has an unclear result. Content with one can't change. */
+export const OPEN_ATTEMPT = { state: { in: ["PENDING", "UNKNOWN"] } } satisfies Prisma.PublishAttemptWhereInput;
+const NOT_PUBLISHING = { publishAttempts: { none: OPEN_ATTEMPT } } satisfies Prisma.ContentWhereInput;
 
 const hasCode = (error: unknown, code: string) => error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
 /** No row matched. */
@@ -50,15 +54,19 @@ export async function updateContent(
   db: PrismaClient,
   { id, version, content: { options, imageId, script, ...fields } }: { id: string; version: Date; content: ContentInput },
 ): Promise<Refusal | null> {
-  const current = await db.content.findUnique({ where: { id }, select: { status: true, script: { select: { contentId: true } } } });
+  const current = await db.content.findUnique({
+    where: { id },
+    select: { status: true, script: { select: { contentId: true } }, _count: { select: { publishAttempts: { where: OPEN_ATTEMPT } } } },
+  });
   if (!current) return "missing";
+  if (current._count.publishAttempts) return "publishing";
   const rule = editRule(current.status);
   if (rule === "locked") return "locked";
   const backToDraft = rule === "returns-to-draft";
   try {
     await db.content.update({
       // The status is checked again here, so a change made in between can't slip through.
-      where: { id, status: current.status, updatedAt: version },
+      where: { id, status: current.status, updatedAt: version, ...NOT_PUBLISHING },
       data: {
         ...fields,
         fingerprint: fingerprint(fields),
@@ -84,11 +92,15 @@ export async function updateContent(
 
 /** The activity record stays, with its own copy of the title. */
 export async function deleteContent(db: PrismaClient, id: string): Promise<Refusal | null> {
-  const current = await db.content.findUnique({ where: { id }, select: { title: true } });
+  const current = await db.content.findUnique({
+    where: { id },
+    select: { title: true, _count: { select: { publishAttempts: { where: OPEN_ATTEMPT } } } },
+  });
   if (!current) return "missing";
+  if (current._count.publishAttempts) return "publishing";
   try {
     await db.$transaction([
-      db.content.delete({ where: { id, status: { in: [...DELETABLE] } }, select: { id: true } }),
+      db.content.delete({ where: { id, status: { in: [...DELETABLE] }, ...NOT_PUBLISHING }, select: { id: true } }),
       db.activityLog.create({ data: { action: "Deleted", contentTitle: current.title } }),
     ]);
     return null;
@@ -117,12 +129,13 @@ export async function takeStep(
   if (!current) return "missing";
   if (current.updatedAt.getTime() !== version.getTime()) return "changed";
   if (!canStep(current.status, to)) return "not-allowed";
+  if (await db.publishAttempt.count({ where: { contentId: id, ...OPEN_ATTEMPT } })) return "publishing";
   const missing = to === "DRAFT" ? [] : missingForReview(current);
   if (missing.length) return { missing };
   try {
     await db.content.update({
       // Checked again here, so a change made in between can't slip through.
-      where: { id, status: current.status, updatedAt: version },
+      where: { id, status: current.status, updatedAt: version, ...NOT_PUBLISHING },
       data: {
         status: to,
         approvedAt: to === "APPROVED" ? new Date() : null,

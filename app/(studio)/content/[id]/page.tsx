@@ -2,6 +2,7 @@ import { Copy, Pencil } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PublishingCard } from "@/components/facebook/publishing-card";
 import { ActivityList } from "@/components/content/activity-list";
 import { ScriptView } from "@/components/content/script-view";
 import { StatusActions } from "@/components/content/status-actions";
@@ -16,7 +17,7 @@ import { formatDateTime } from "@/lib/dates";
 import { DIFFICULTY_LABEL, FORMAT_LABEL, LANGUAGE_LABEL, PUZZLE_TYPE_LABEL } from "@/lib/domain";
 import { DELETABLE, editRule } from "@/lib/workflow";
 import { deleteContentAction } from "@/server/content/actions";
-import { getContent, getOriginal, getTimeZone, listContentActivity } from "@/server/data/content";
+import { getContent, getFacebookStatus, getOriginal, getPublishing, getTimeZone, listContentActivity } from "@/server/data/content";
 
 export async function generateMetadata({ params }: PageProps<"/content/[id]">): Promise<Metadata> {
   const content = await getContent((await params).id);
@@ -25,11 +26,13 @@ export async function generateMetadata({ params }: PageProps<"/content/[id]">): 
 
 export default async function ContentDetailPage({ params }: PageProps<"/content/[id]">) {
   const { id } = await params;
-  const [content, timeZone, activity, original] = await Promise.all([
+  const [content, timeZone, activity, original, publishing, facebook] = await Promise.all([
     getContent(id),
     getTimeZone(),
     listContentActivity(id),
     getOriginal(id),
+    getPublishing(id),
+    getFacebookStatus(),
   ]);
   if (!content) notFound();
 
@@ -69,7 +72,11 @@ export default async function ContentDetailPage({ params }: PageProps<"/content/
       <Card title="Status" action={<StatusBadge status={content.status} />}>
         <WorkflowSteps status={content.status} />
         <div className="mt-4 flex flex-wrap gap-2 empty:hidden">
-          <StatusActions content={content} timeZone={timeZone} />
+          <StatusActions
+            content={content}
+            timeZone={timeZone}
+            publish={{ pageName: facebook.state === "connected" ? facebook.pageName : null, busy: publishing.open !== null }}
+          />
         </div>
       </Card>
 
@@ -117,6 +124,7 @@ export default async function ContentDetailPage({ params }: PageProps<"/content/
               {content.image ? content.image.fileName : "No image yet. Select Edit to add one."}
             </p>
           </Card>
+          <PublishingCard publishing={publishing} pageName={facebook.pageName ?? "your Page"} timeZone={timeZone} />
           <Card title={`Dates (${timeZone})`}>
             <dl className="space-y-2 text-sm">
               {dates.map(

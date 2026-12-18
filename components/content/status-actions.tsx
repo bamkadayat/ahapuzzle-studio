@@ -1,15 +1,19 @@
 import { ListTodo } from "lucide-react";
+import Link from "next/link";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { PreviewAction } from "@/components/ui/preview-action";
 import { inputClass, labelClass } from "@/components/ui/field";
 import type { Content, Status } from "@/lib/domain";
 import { formatList } from "@/lib/format";
+import { postText } from "@/lib/post-text";
+import { publishAction } from "@/server/facebook/publish-actions";
+import { LargeImage } from "./thumbnail";
 import { canStep, canTransition, missingForReview, type ApprovalStep } from "@/lib/workflow";
 import { takeStepAction } from "@/server/content/actions";
 
 type Post = Pick<
   Content,
-  "id" | "title" | "format" | "script" | "status" | "updatedAt" | "type" | "question" | "options" | "answer" | "caption" | "hashtags" | "image"
+  "id" | "title" | "category" | "format" | "script" | "status" | "updatedAt" | "type" | "question" | "options" | "answer" | "caption" | "hashtags" | "image"
 >;
 
 function DateTimeField({ id, timeZone }: { id: string; timeZone: string }) {
@@ -20,6 +24,42 @@ function DateTimeField({ id, timeZone }: { id: string; timeZone: string }) {
       </label>
       <input id={id} type="datetime-local" className={inputClass} />
     </div>
+  );
+}
+
+function PublishButton({ content, pageName }: { content: Post; pageName: string | null }) {
+  const note = "flex w-full gap-2 rounded-xl bg-clay/25 p-3 text-sm font-medium";
+  if (content.format === "REEL")
+    return <p className={note}>Reels can be published once video upload is added.</p>;
+  if (!pageName)
+    return (
+      <p className={note}>
+        <span>
+          To publish, connect Facebook in{" "}
+          <Link href="/settings" className="font-semibold underline">
+            Settings
+          </Link>
+          .
+        </span>
+      </p>
+    );
+  return (
+    <ConfirmButton
+      label="Publish to Facebook"
+      title={`Publish on ${pageName} now?`}
+      confirmLabel="Publish now"
+      busyLabel="Publishing…"
+      action={publishAction}
+      request={{ id: content.id, version: content.updatedAt }}
+    >
+      Everyone who follows the Page can see it at once. You can only remove it on Facebook. This is exactly what will be posted:
+      {content.image && (
+        <div className="mt-4 max-w-56">
+          <LargeImage category={content.category} image={content.image} title={content.title} />
+        </div>
+      )}
+      <blockquote className="mt-4 max-h-48 overflow-y-auto rounded-xl border p-3 wrap-anywhere whitespace-pre-line">{postText(content)}</blockquote>
+    </ConfirmButton>
   );
 }
 
@@ -34,7 +74,12 @@ function FinalPost({ content }: { content: Post }) {
 }
 
 /** Shows only the status changes the workflow allows from here. */
-export function StatusActions({ content, timeZone }: { content: Post; timeZone: string }) {
+/** Where publishing would go. Left out where publishing isn't offered, such as the approval queue. */
+export type PublishTarget = { pageName: string | null; busy: boolean };
+
+export function StatusActions({ content, timeZone, publish }: { content: Post; timeZone: string; publish?: PublishTarget }) {
+  // Nothing may change until Facebook's answer is known. The Facebook card explains what to do.
+  if (publish?.busy) return null;
   const can = (to: Status) => canTransition(content.status, to);
   const scheduled = content.status === "SCHEDULED";
   const missing = missingForReview(content);
@@ -85,17 +130,7 @@ export function StatusActions({ content, timeZone }: { content: Post; timeZone: 
           <DateTimeField id={`date-${content.id}`} timeZone={timeZone} />
         </PreviewAction>
       )}
-      {can("PUBLISHED") && (
-        <PreviewAction label="Mark as published" title="Is this post live?" variant="secondary">
-          Publish it in Metricool first. Then paste the post link here to confirm.
-          <div className="mt-4">
-            <label htmlFor={`url-${content.id}`} className={labelClass}>
-              Post link
-            </label>
-            <input id={`url-${content.id}`} type="url" placeholder="https://" className={inputClass} />
-          </div>
-        </PreviewAction>
-      )}
+      {can("PUBLISHED") && publish && <PublishButton content={content} pageName={publish.pageName} />}
       {scheduled && (
         <PreviewAction
           label="Cancel schedule"

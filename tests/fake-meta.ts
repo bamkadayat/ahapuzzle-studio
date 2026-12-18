@@ -18,6 +18,11 @@ export function fakeMeta() {
   const meta = {
     calls: [] as Call[],
     down: false,
+    /** Never answers, until the caller gives up. */
+    hang: false,
+    /** Meta's error number for the next post, if any. */
+    postError: 0,
+    posts: [] as Record<string, string>[],
     scopes: ["pages_show_list", "pages_read_engagement", "pages_manage_posts"],
     valid: true,
     tokenApp: "111",
@@ -50,6 +55,15 @@ export function fakeMeta() {
       if (path === "me/accounts") {
         const withToken = params.fields.includes("access_token");
         return Response.json({ data: meta.pages.map(({ access_token, ...page }) => (withToken ? { ...page, access_token } : page)) });
+      }
+      if (init.method === "POST" && (path === "900/photos" || path === "900/feed")) {
+        if (params.access_token !== PAGE_TOKEN) return fail(190);
+        if (meta.hang)
+          return new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true }));
+        if (meta.postError) return fail(meta.postError, meta.postError <= 2 ? 500 : 400);
+        meta.posts.push({ path, ...params });
+        const n = meta.posts.length;
+        return Response.json(path === "900/photos" ? { id: `photo${n}`, post_id: `900_${n}` } : { id: `900_${n}` });
       }
       if (init.method === "DELETE" && path === "555/permissions") return Response.json({ success: true });
       return fail(100);

@@ -49,6 +49,15 @@ enum MediaRole {
   COVER
 }
 
+enum PublishState {
+  /// Sent to Facebook, no answer yet.
+  PENDING
+  SUCCEEDED
+  FAILED
+  /// The answer was lost, so the post may or may not be live.
+  UNKNOWN
+}
+
 enum MediaKind {
   IMAGE
   VIDEO
@@ -190,6 +199,7 @@ model Content {
   activity       ActivityLog[]
   script         ReelScript?
   imported       ContentImport?
+  publishAttempts PublishAttempt[]
 
   @@index([fingerprint])
   @@index([status, updatedAt])
@@ -229,6 +239,26 @@ model ReelScene {
 }
 
 /// One item exactly as ChatGPT sent it. Never changed, and kept after its content is deleted.
+/// Saved before Facebook is asked, so a post is never sent twice.
+model PublishAttempt {
+  id         String       @id @default(cuid())
+  contentId  String
+  network    String
+  pageId     String
+  /// Exactly what was sent.
+  message    String
+  imageUrl   String?
+  state      PublishState @default(PENDING)
+  /// Facebook's error number, when it refused.
+  errorCode  Int?
+  externalId String?
+  startedAt  DateTime     @default(now())
+  finishedAt DateTime?
+  content    Content      @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  @@index([contentId, startedAt])
+}
+
 model ContentImport {
   id            String   @id @default(cuid())
   /// Made once per import, so a double click can't save it twice.
