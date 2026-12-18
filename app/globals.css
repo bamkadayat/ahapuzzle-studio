@@ -24,11 +24,13 @@
 }
 
 @layer base {
-  /* Larger text on desktop. Phones keep Tailwind's sizes, which suit a small screen. */
+  /* Larger text on desktop: at least 15px. Phones keep Tailwind's sizes, which suit a small screen. */
   @media (width >= 64rem) {
     :root {
       --text-sm: 0.9375rem; /* 15px instead of 14px */
-      --text-xs: 0.8125rem; /* 13px instead of 12px */
+      /* Nothing smaller than 15px on desktop, so small notes and badges match body text. */
+      --text-xs: 0.9375rem;
+      --text-xs--line-height: calc(1.25 / 0.9375);
     }
   }
   html {

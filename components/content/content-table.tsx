@@ -50,10 +50,10 @@ export function ContentTable({ items, timeZone }: { items: ContentSummary[]; tim
             <th scope="col" className="rounded-l-lg px-3 py-2.5 font-semibold">
               Content
             </th>
-            <th scope="col" className="hidden px-3 py-2.5 font-semibold @2xl:table-cell">
+            <th scope="col" className="hidden px-3 py-2.5 font-semibold @3xl:table-cell">
               Category
             </th>
-            <th scope="col" className="hidden px-3 py-2.5 font-semibold @2xl:table-cell">
+            <th scope="col" className="hidden px-3 py-2.5 font-semibold @3xl:table-cell">
               Status
             </th>
             <th scope="col" className="hidden px-3 py-2.5 font-semibold @md:table-cell">
@@ -77,17 +77,17 @@ export function ContentTable({ items, timeZone }: { items: ContentSummary[]; tim
                     <p className="mt-0.5 text-xs">
                       {LANGUAGE_LABEL[c.language]} · {FORMAT_LABEL[c.format]}
                     </p>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5 @2xl:hidden">
+                    <div className="mt-1.5 flex flex-wrap gap-1.5 @3xl:hidden">
                       <StatusBadge status={c.status} />
                       <CategoryBadge category={c.category} />
                     </div>
                   </div>
                 </div>
               </td>
-              <td className="hidden px-3 py-3 @2xl:table-cell">
+              <td className="hidden px-3 py-3 @3xl:table-cell">
                 <CategoryBadge category={c.category} />
               </td>
-              <td className="hidden px-3 py-3 @2xl:table-cell">
+              <td className="hidden px-3 py-3 @3xl:table-cell">
                 <StatusBadge status={c.status} />
               </td>
               <td className="hidden px-3 py-3 whitespace-nowrap @md:table-cell">{formatDate(c.updatedAt, timeZone)}</td>
