@@ -1,6 +1,7 @@
 /** Reels are uploaded as MP4 only, and kept small. */
 export const VIDEO_TYPE = "video/mp4";
-export const MAX_VIDEO_BYTES = 2 * 1024 * 1024;
+export const MAX_VIDEO_MB = 8;
+export const MAX_VIDEO_BYTES = MAX_VIDEO_MB * 1024 * 1024;
 
 /** Meta's Reel rules (developers.facebook.com, Reels publishing, checked 2026-12-18). */
 export const REEL = {
@@ -24,7 +25,7 @@ export type VideoDetails = { width: number; height: number; durationMs: number; 
 export function reelProblems({ width, height, durationMs, sizeBytes, frameRate }: VideoDetails): string[] {
   const problems: string[] = [];
   const seconds = durationMs / 1000;
-  if (sizeBytes > MAX_VIDEO_BYTES) problems.push("It's larger than 2 MB.");
+  if (sizeBytes > MAX_VIDEO_BYTES) problems.push(`It's larger than ${MAX_VIDEO_MB} MB.`);
   if (seconds < REEL.minSeconds || seconds > REEL.maxSeconds)
     problems.push(`It's ${seconds.toFixed(1)} seconds long. Reels must be ${REEL.minSeconds} to ${REEL.maxSeconds} seconds.`);
   if (Math.abs(width / height - PORTRAIT) > RATIO_TOLERANCE)

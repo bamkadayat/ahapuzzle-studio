@@ -4,7 +4,7 @@ import { Film, TriangleAlert, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { buttonClass } from "@/components/ui/button";
 import { formatBytes } from "@/lib/format";
-import { formatDuration, MAX_VIDEO_BYTES, reelProblems, VIDEO_TYPE, type VideoRef } from "@/lib/videos";
+import { formatDuration, MAX_VIDEO_BYTES, MAX_VIDEO_MB, reelProblems, VIDEO_TYPE, type VideoRef } from "@/lib/videos";
 import { allowVideoUploadAction, saveVideoAction } from "@/server/media/actions";
 import { send } from "./image-upload";
 
@@ -103,7 +103,7 @@ export function VideoField({ value, onChange, error }: { value: VideoRef | null;
           {percent !== null ? "Uploading…" : value ? "Choose another video or drop it here" : "Choose a video or drop it here"}
         </span>
         {percent === null ? (
-          <span className="text-sm">MP4, up to 2 MB, portrait 9:16, 3 to 90 seconds</span>
+          <span className="text-sm">MP4, up to {MAX_VIDEO_MB} MB, portrait 9:16, 3 to 90 seconds</span>
         ) : (
           <progress aria-label="Upload progress" max={100} value={percent} className="mt-1 h-2 w-48 max-w-full accent-olive" />
         )}

@@ -97,7 +97,7 @@ If you're locked out, run `pnpm admin:setup`. It removes the block.
 - Each attempt is saved before Facebook is asked, and only one can be open per item, so a double click can't post twice.
 - Content becomes Published only when Facebook returns a post ID.
 - Netlify stops a request after about 10 seconds, so Facebook gets 8.5. If no answer comes, the result is unclear: the item is locked until you check the Page and say whether the post is there. Nothing is retried by itself.
-- Reels can have their video uploaded (MP4, up to 2 MB, portrait 9:16, 3 to 90 seconds), but publishing Reels comes next.
+- Reels can have their video uploaded (MP4, up to 8 MB, portrait 9:16, 3 to 90 seconds), but publishing Reels comes next.
 - **Remove from Facebook** deletes a published post on the Page. Studio keeps the item and sets it back to Approved, so it can be published again. A post already deleted on Facebook is recorded the same way.
 - **Delete** on a published item deletes the post on the Page, then the item in Studio. If Facebook refuses or doesn't answer, nothing is deleted. The activity log keeps a line with the title.
 - The Meta app must be **Live**, or only people with a role in the app see the posts.

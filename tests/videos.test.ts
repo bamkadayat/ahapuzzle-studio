@@ -48,7 +48,8 @@ describe("Meta's Reel rules", () => {
     expect(reelProblems({ ...fits, width: 720, height: 1282 })).toEqual([]);
   });
   it("explains each problem", () => {
-    expect(reelProblems({ ...fits, sizeBytes: 2 * 1024 * 1024 + 1 })).toEqual(["It's larger than 2 MB."]);
+    expect(reelProblems({ ...fits, sizeBytes: 8 * 1024 * 1024 + 1 })).toEqual(["It's larger than 8 MB."]);
+    expect(reelProblems({ ...fits, sizeBytes: 8 * 1024 * 1024 })).toEqual([]);
     expect(reelProblems({ ...fits, durationMs: 2900 })[0]).toMatch(/2\.9 seconds long/);
     expect(reelProblems({ ...fits, durationMs: 90_500 })[0]).toMatch(/3 to 90 seconds/);
     expect(reelProblems({ ...fits, width: 1280, height: 720 })[0]).toMatch(/portrait, 9:16/);
@@ -76,9 +77,9 @@ describe("uploading a video", () => {
   });
 
   it("deletes a video that can't be a Reel and says why", async () => {
-    answer.mockReturnValueOnce(json({ ...clip, bytes: 3_000_000, width: 1920, height: 1080 })).mockReturnValueOnce(json({ result: "ok" }));
+    answer.mockReturnValueOnce(json({ ...clip, bytes: 9_000_000, width: 1920, height: 1080 })).mockReturnValueOnce(json({ result: "ok" }));
     const saved = await saveVideo(t.prisma, { storageKey: key("w"), fileName: "wide.mp4" });
-    expect(saved).toEqual({ problems: [expect.stringMatching(/2 MB/), expect.stringMatching(/portrait/)] });
+    expect(saved).toEqual({ problems: [expect.stringMatching(/8 MB/), expect.stringMatching(/portrait/)] });
     expect(answer.mock.calls[1][0]).toBe("https://api.cloudinary.com/v1_1/demo/video/destroy");
     expect(await t.prisma.mediaAsset.count()).toBe(0);
   });
