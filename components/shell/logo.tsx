@@ -11,9 +11,9 @@ export function LogoMark({ className = "" }: { className?: string }) {
   );
 }
 
-/** The full official logo, with the name and slogan. */
+/** The full official logo: the A mark above the name. */
 export function FullLogo({ className = "" }: { className?: string }) {
-  return <Image src={fullLogo} alt="AhaPuzzle: Think • Solve • Have Fun!" className={className} priority />;
+  return <Image src={fullLogo} alt="AhaPuzzle" className={className} priority />;
 }
 
 export function Wordmark({ withTagline = true }: { withTagline?: boolean }) {
