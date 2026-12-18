@@ -137,7 +137,7 @@ export async function listEvents(db: PrismaClient, range: { from: Date; to: Date
       take: MAX_EVENTS,
     }),
     db.publishedPost.findMany({
-      where: { publishedAt: between },
+      where: { publishedAt: between, removedAt: null },
       select: { id: true, contentId: true, publishedAt: true, content },
       orderBy: { publishedAt: "asc" },
       take: MAX_EVENTS,
@@ -162,6 +162,7 @@ export async function listUpcoming(db: PrismaClient, take: number): Promise<Cale
 /** The newest published posts, each with its latest metrics. */
 export async function listPublished(db: PrismaClient): Promise<PublishedPost[]> {
   const posts = await db.publishedPost.findMany({
+    where: { removedAt: null },
     select: {
       id: true,
       contentId: true,
