@@ -2,7 +2,7 @@
 
 Private content studio for AhaPuzzle: plan, review, schedule and track puzzles and quizzes.
 
-**Status:** Phase 6 of 9 is done. Login works. Content can be created, edited, reviewed and approved, with images. Scheduling, publishing and analytics are still previews.
+**Status:** Phase 6 of 9 is done. Login works. Content can be created, edited, reviewed and approved, with images. Approved posts can be published on Facebook now or scheduled for later. Analytics is still a preview.
 
 ## Run it locally
 
@@ -101,6 +101,14 @@ If you're locked out, run `pnpm admin:setup`. It removes the block.
 - **Remove from Facebook** deletes a published post on the Page. Studio keeps the item and sets it back to Approved, so it can be published again. A post already deleted on Facebook is recorded the same way.
 - **Delete** on a published item deletes the post on the Page, then the item in Studio. If Facebook refuses or doesn't answer, nothing is deleted. The activity log keeps a line with the title.
 - The Meta app must be **Live**, or only people with a role in the app see the posts.
+
+## Scheduling on Facebook
+
+- **Schedule** appears on approved posts once Facebook is connected. You pick a date and time in Europe/Oslo time, from 15 minutes to 29 days ahead, and Facebook publishes it at that time by itself, even when Studio is closed.
+- A scheduled item can't be edited, deleted or published now, so it can't be posted twice. **Change date** moves it on Facebook first. **Cancel schedule** deletes it from Facebook's schedule and sets the item back to Approved. Neither works in the last minute before its time.
+- Whenever you open Studio, at most once a minute, it asks Facebook about posts whose time has passed. Published ones become Published here with their link. One deleted on Facebook goes back to Approved. A time moved in Meta Business Suite is followed.
+- If Facebook doesn't answer when you schedule, **Check Facebook** looks for the post among the Page's scheduled posts and records what it finds.
+- Reels can't be scheduled yet.
 
 ## Import from ChatGPT
 
