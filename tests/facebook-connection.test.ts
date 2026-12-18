@@ -60,12 +60,12 @@ describe("encryption", () => {
 });
 
 describe("login state", () => {
-  it("sends the admin to Meta with the three permissions and no secret", () => {
+  it("sends the admin to Meta with the publishing and analytics permissions and no secret", () => {
     const url = new URL(loginUrl("abc"));
     expect(url.origin).toBe("https://www.facebook.com");
     expect(Object.fromEntries(url.searchParams)).toEqual({
       client_id: "111", redirect_uri: SETTINGS.META_REDIRECT_URI, response_type: "code", state: "abc",
-      scope: "pages_show_list,pages_read_engagement,pages_manage_posts",
+      scope: "pages_show_list,pages_read_engagement,pages_manage_posts,read_insights,pages_read_user_content",
     });
     vi.stubEnv("META_CONFIG_ID", "77");
     const business = new URL(loginUrl("abc")).searchParams;

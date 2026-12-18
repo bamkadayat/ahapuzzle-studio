@@ -2,7 +2,7 @@
 
 Private content studio for AhaPuzzle: plan, review, schedule and track puzzles and quizzes.
 
-**Status:** Phase 6 of 9 is done. Login works. Content can be created, edited, reviewed and approved, with images. Approved posts can be published on Facebook now or scheduled for later. Analytics is still a preview.
+**Status:** Phase 6 of 9 is done. Login works. Content can be created, edited, reviewed and approved, with images. Approved posts and Reels can be published on Facebook now or scheduled for later, and their numbers are read back from Facebook.
 
 ## Run it locally
 
@@ -118,6 +118,14 @@ If you're locked out, run `pnpm admin:setup`. It removes the block.
 - The description is the caption and hashtags; the video shows the puzzle.
 - Facebook reports `published: true` for a Reel before it is finished, so Studio only trusts its publishing step (tested on the real Page, 2026-12-18).
 - Facebook allows 30 Reels a day through the API.
+
+## Analytics
+
+- Opening Analytics updates the numbers from Facebook: at most 5 posts per request, each at most once an hour. **Update now** asks again for the newest posts.
+- Reach is "viewers" and views is "views" in Facebook's terms (`post_total_media_view_unique` and `post_media_view`, lifetime). Reactions, comments and shares come from the post. A Reel's numbers come from its post.
+- A number Facebook doesn't give is stored and shown as "Not available", never as 0. Facebook leaves out the share count when nothing was shared, which is stored as 0.
+- One row a day per post is kept, so the history stays small.
+- Needs the `read_insights` and `pages_read_user_content` permissions, in the app's use case and in the Login configuration. Without them publishing still works, and Analytics asks you to connect again.
 
 ## Import from ChatGPT
 

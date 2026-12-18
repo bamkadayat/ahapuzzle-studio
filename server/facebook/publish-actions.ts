@@ -9,6 +9,7 @@ import { publishError } from "@/lib/post-text";
 import { getAdmin } from "@/server/auth/session";
 import { db } from "@/server/data/db";
 import { findLostSchedule, publish, settle } from "./publish";
+import { refreshAnalytics } from "./analytics";
 import { advanceReel, stopReel } from "./reel";
 import { cancelSchedule, checkSchedules, moveSchedule, type CancelResult, type MoveResult } from "./schedule";
 import { deleteEverywhere, removeFromFacebook, type RemoveResult } from "./remove";
@@ -239,4 +240,25 @@ export async function stopReelAction(request: unknown): Promise<Result> {
     if (result === "unclear") return { ok: false, error: "Facebook didn't answer. Nothing was changed. Try again in a minute." };
     return { ok: false, error: `Facebook refused to delete it (error ${result.refused}). Nothing was changed.` };
   }, "We couldn't stop it right now. Reload the page and try again.");
+}
+
+export type AnalyticsAnswer =
+  | { updated: number; more: boolean }
+  | { problem: "not-connected" | "permissions" | "refused" | "failed" };
+
+/** Brings published posts' numbers up to date from Facebook. `force` asks again even when fresh. */
+export async function refreshAnalyticsAction(request: unknown): Promise<AnalyticsAnswer> {
+  if (!(await getAdmin())) return { problem: "failed" };
+  const force = z.object({ force: z.boolean() }).safeParse(request).data?.force ?? false;
+  try {
+    const result = await refreshAnalytics(db(), { force });
+    if (result === "not-connected") return { problem: "not-connected" };
+    if ("missingPermissions" in result) return { problem: "permissions" };
+    if ("refused" in result) return { problem: "refused" };
+    if (result.updated) revalidatePath("/analytics");
+    return { updated: result.updated, more: result.stale > 0 && !force };
+  } catch (error) {
+    console.error("Updating analytics failed:", error instanceof Error ? error.name : "unknown error");
+    return { problem: "failed" };
+  }
 }
