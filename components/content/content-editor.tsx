@@ -8,6 +8,7 @@ import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { inputClass, labelClass } from "@/components/ui/field";
 import { ImagePicker } from "@/components/media/image-picker";
+import { VideoField } from "@/components/media/video-field";
 import type { ImageRef } from "@/lib/images";
 import { LIMITS, MAX_OPTIONS, MIN_OPTIONS } from "@/lib/content-limits";
 import {
@@ -32,7 +33,7 @@ import { LargeImage } from "./thumbnail";
 
 type Draft = Pick<
   Content,
-  "title" | "category" | "type" | "question" | "answer" | "explanation" | "difficulty" | "caption" | "hashtags" | "options" | "image" | "format" | "language"
+  "title" | "category" | "type" | "question" | "answer" | "explanation" | "difficulty" | "caption" | "hashtags" | "options" | "image" | "video" | "format" | "language"
 > & { script: ReelScript };
 
 function toDraft(source?: Content, copy = false, image: ImageRef | null = null): Draft {
@@ -51,6 +52,7 @@ function toDraft(source?: Content, copy = false, image: ImageRef | null = null):
     hashtags: source?.hashtags ?? "#AhaPuzzle",
     options: padOptions(source?.options ?? []),
     image: source?.image ?? image,
+    video: source?.video ?? null,
   };
 }
 
@@ -96,8 +98,8 @@ export function ContentEditor({
 
   function save() {
     setProblem(null);
-    const { image: chosen, ...fields } = draft;
-    const content = { ...fields, imageId: chosen?.id ?? null };
+    const { image: chosen, video, ...fields } = draft;
+    const content = { ...fields, imageId: chosen?.id ?? null, videoId: video?.id ?? null };
     startSaving(async () => {
       let result: SaveResult;
       try {
@@ -258,6 +260,11 @@ export function ContentEditor({
             <ScriptFields value={draft.script} onChange={(script) => set("script", script)} error={problem?.fields?.script} />
           </Card>
         )}
+        {draft.format === "REEL" && (
+          <Card title="Video">
+            <VideoField value={draft.video} onChange={(video) => set("video", video)} error={problem?.fields?.videoId} />
+          </Card>
+        )}
         <Card title="Image">
           <ImagePicker choices={choices} value={draft.image} onChange={(chosen) => set("image", chosen)} error={problem?.fields?.imageId} />
         </Card>
@@ -270,8 +277,12 @@ export function ContentEditor({
       </div>
 
       <div className="grid gap-5 xl:sticky xl:top-24">
-        <Card title="Post preview">
-          <LargeImage category={draft.category} image={draft.image} title={draft.title || "this post"} />
+        <Card title={draft.format === "REEL" ? "Reel preview" : "Post preview"}>
+          {draft.format === "REEL" && draft.video ? (
+            <video src={draft.video.url} controls preload="metadata" className="mx-auto aspect-[9/16] max-h-[28rem] w-auto rounded-2xl bg-forest" aria-label="Reel preview" />
+          ) : (
+            <LargeImage category={draft.category} image={draft.image} title={draft.title || "this post"} />
+          )}
           <p className="mt-4 text-sm wrap-anywhere whitespace-pre-line">{draft.caption || "Your caption will appear here."}</p>
           <p className="mt-2 text-sm font-semibold wrap-anywhere text-olive">{draft.hashtags}</p>
         </Card>

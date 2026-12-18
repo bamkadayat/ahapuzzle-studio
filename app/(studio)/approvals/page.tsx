@@ -4,6 +4,7 @@ import Link from "next/link";
 import { StatusActions } from "@/components/content/status-actions";
 import { LargeImage } from "@/components/content/thumbnail";
 import { ScriptView } from "@/components/content/script-view";
+import { ReelVideo } from "@/components/media/reel-video";
 import { CategoryBadge, StatusBadge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -26,7 +27,11 @@ export default async function ApprovalsPage() {
         <ul className="grid gap-5">
           {items.map((c) => (
             <li key={c.id} className="grid gap-5 rounded-2xl border p-5 md:grid-cols-[14rem_minmax(0,1fr)]">
-              <LargeImage category={c.category} image={c.image} title={c.title} />
+              {c.format === "REEL" && c.video ? (
+                <ReelVideo video={c.video} className="mx-auto max-h-96 w-auto" />
+              ) : (
+                <LargeImage category={c.category} image={c.image} title={c.title} />
+              )}
               <div>
                 <div className="flex flex-wrap gap-2">
                   <StatusBadge status={c.status} />

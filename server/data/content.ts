@@ -69,6 +69,10 @@ export async function listImages(page: number) {
   return media.listImages(await admin(), page);
 }
 
+export async function listVideos() {
+  return media.listVideos(await admin());
+}
+
 export async function listImageChoices() {
   return media.listImageChoices(await admin());
 }

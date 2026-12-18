@@ -10,7 +10,7 @@ import type {
 } from "@/lib/domain";
 import type { ImageRef } from "@/lib/images";
 import type { Prisma, PrismaClient } from "@/server/generated/prisma/client";
-import { IMAGE_REF } from "@/server/media/queries";
+import { IMAGE_REF, VIDEO_REF } from "@/server/media/queries";
 
 /**
  * Database reads. Each one selects only the columns a page shows and has a
@@ -29,8 +29,25 @@ const SCRIPT = {
 } as const;
 const SUMMARY = { id: true, title: true, category: true, format: true, language: true, status: true, updatedAt: true, media: IMAGE } as const;
 
+/** The image and, for a reel, the video. */
+const MEDIA = {
+  where: { role: { in: ["PUZZLE", "VIDEO"] } },
+  select: { role: true, media: { select: VIDEO_REF } },
+} satisfies Prisma.Content$mediaArgs;
+
 function withImage<T extends { media: { media: ImageRef }[] }>({ media, ...row }: T) {
   return { ...row, image: media[0]?.media ?? null };
+}
+
+type MediaRow = { role: string; media: { id: string; url: string; fileName: string; width: number; height: number; durationMs: number | null; sizeBytes: number } };
+function withMedia<T extends { media: MediaRow[] }>({ media, ...row }: T) {
+  const image = media.find((m) => m.role === "PUZZLE")?.media;
+  const video = media.find((m) => m.role === "VIDEO")?.media;
+  return {
+    ...row,
+    image: image ? { id: image.id, url: image.url, fileName: image.fileName, width: image.width, height: image.height } : null,
+    video: video ? { ...video, durationMs: video.durationMs ?? 0 } : null,
+  };
 }
 
 // The id breaks ties, so an item can't appear on two pages.
@@ -57,9 +74,9 @@ export async function listContent(db: PrismaClient, filter: ContentFilter, page 
 export async function getContent(db: PrismaClient, id: string): Promise<Content | null> {
   const row = await db.content.findUnique({
     where: { id },
-    include: { media: IMAGE, options: OPTIONS, script: SCRIPT },
+    include: { media: MEDIA, options: OPTIONS, script: SCRIPT },
   });
-  return row && withImage(row);
+  return row && withMedia(row);
 }
 
 /** What ChatGPT sent, before any edits. Null for content made here. */
@@ -70,7 +87,7 @@ export async function getOriginal(db: PrismaClient, contentId: string): Promise<
 
 export type ReviewItem = Pick<
   Content,
-  "id" | "title" | "category" | "format" | "language" | "script" | "status" | "updatedAt" | "type" | "image" | "question" | "options" | "answer" | "caption" | "hashtags"
+  "id" | "title" | "category" | "format" | "language" | "script" | "video" | "status" | "updatedAt" | "type" | "image" | "question" | "options" | "answer" | "caption" | "hashtags"
 >;
 
 /** The ones waiting longest come first. */
@@ -79,13 +96,13 @@ export async function listForReview(db: PrismaClient): Promise<{ items: ReviewIt
   const [rows, total] = await Promise.all([
     db.content.findMany({
       where,
-      select: { ...SUMMARY, type: true, question: true, answer: true, caption: true, hashtags: true, options: OPTIONS, script: SCRIPT },
+      select: { ...SUMMARY, media: MEDIA, type: true, question: true, answer: true, caption: true, hashtags: true, options: OPTIONS, script: SCRIPT },
       orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
       take: PAGE_SIZE,
     }),
     db.content.count({ where }),
   ]);
-  return { items: rows.map(withImage), total };
+  return { items: rows.map(withMedia), total };
 }
 
 export type Counts = { byStatus: Partial<Record<Status, number>>; byCategory: Partial<Record<Category, number>> };

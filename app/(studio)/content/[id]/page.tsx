@@ -7,6 +7,9 @@ import { ActivityList } from "@/components/content/activity-list";
 import { ScriptView } from "@/components/content/script-view";
 import { StatusActions } from "@/components/content/status-actions";
 import { LargeImage } from "@/components/content/thumbnail";
+import { ReelVideo } from "@/components/media/reel-video";
+import { formatBytes } from "@/lib/format";
+import { formatDuration } from "@/lib/videos";
 import { WorkflowSteps } from "@/components/content/workflow-steps";
 import { CategoryBadge, StatusBadge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
@@ -118,12 +121,28 @@ export default async function ContentDetailPage({ params }: PageProps<"/content/
           </Card>
         </div>
         <div className="grid gap-5">
-          <Card title="Image">
-            <LargeImage category={content.category} image={content.image} title={content.title} />
-            <p className="mt-3 text-sm wrap-anywhere">
-              {content.image ? content.image.fileName : "No image yet. Select Edit to add one."}
-            </p>
-          </Card>
+          {content.format === "REEL" ? (
+            <Card title="Video">
+              {content.video ? (
+                <>
+                  <ReelVideo video={content.video} className="mx-auto max-h-[32rem] w-auto" />
+                  <p className="mt-3 text-sm wrap-anywhere">
+                    {content.video.fileName}, {formatDuration(content.video.durationMs)}, {content.video.width} × {content.video.height},{" "}
+                    {formatBytes(content.video.sizeBytes)}
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm">No video yet. Select Edit to add one.</p>
+              )}
+            </Card>
+          ) : (
+            <Card title="Image">
+              <LargeImage category={content.category} image={content.image} title={content.title} />
+              <p className="mt-3 text-sm wrap-anywhere">
+                {content.image ? content.image.fileName : "No image yet. Select Edit to add one."}
+              </p>
+            </Card>
+          )}
           <PublishingCard publishing={publishing} pageName={facebook.pageName ?? "your Page"} timeZone={timeZone} />
           <Card title={`Dates (${timeZone})`}>
             <dl className="space-y-2 text-sm">
