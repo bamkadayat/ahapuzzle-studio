@@ -9,7 +9,7 @@ import { getContent } from "./queries";
  * Database changes to content. Each one is a single Prisma call, which runs in
  * a transaction, so the content and its activity record succeed or fail together.
  */
-export type Refusal = "missing" | "locked" | "changed" | "no-image" | "publishing" | "has-history";
+export type Refusal = "missing" | "locked" | "changed" | "no-image" | "no-video" | "publishing" | "has-history";
 
 /** An attempt that is still running or has an unclear result. Content with one can't change. */
 export const OPEN_ATTEMPT = { state: { in: ["PENDING", "UNKNOWN"] } } satisfies Prisma.PublishAttemptWhereInput;
@@ -21,14 +21,30 @@ const isNoMatch = (error: unknown) => hasCode(error, "P2025");
 /** A linked row doesn't exist. Here that can only be the image. */
 const isNoImage = (error: unknown) => hasCode(error, "P2003");
 
-const withRole = (mediaId: string | null) => (mediaId ? [{ mediaId, role: "PUZZLE" as const }] : []);
+const withMedia = (imageId: string | null, videoId: string | null) => [
+  ...(imageId ? [{ mediaId: imageId, role: "PUZZLE" as const }] : []),
+  ...(videoId ? [{ mediaId: videoId, role: "VIDEO" as const }] : []),
+];
+
+/** An image must be an image and a video a video, whatever the browser sent. */
+async function wrongMedia(db: PrismaClient, imageId: string | null, videoId: string | null): Promise<"no-image" | "no-video" | null> {
+  const ids = [imageId, videoId].filter((id): id is string => id !== null);
+  if (!ids.length) return null;
+  const found = await db.mediaAsset.findMany({ where: { id: { in: ids } }, select: { id: true, kind: true } });
+  const kind = (id: string) => found.find((m) => m.id === id)?.kind;
+  if (imageId && kind(imageId) !== "IMAGE") return "no-image";
+  if (videoId && kind(videoId) !== "VIDEO") return "no-video";
+  return null;
+}
 const withPositions = <T>(items: T[]) => items.map((item, position) => ({ ...item, position }));
 const newScript = ({ hook, scenes }: ReelScript) => ({ hook, scenes: { create: withPositions(scenes) } });
 
 export async function createContent(
   db: PrismaClient,
-  { options, imageId, script, ...fields }: ContentInput,
+  { options, imageId, videoId, script, ...fields }: ContentInput,
 ): Promise<{ id: string } | Refusal> {
+  const wrong = await wrongMedia(db, imageId, videoId);
+  if (wrong) return wrong;
   const creating = db.content.create({
     data: {
       ...fields,
@@ -36,7 +52,7 @@ export async function createContent(
       status: "DRAFT",
       options: { create: withPositions(options) },
       script: script ? { create: newScript(script) } : undefined,
-      media: { create: withRole(imageId) },
+      media: { create: withMedia(imageId, videoId) },
       activity: { create: { action: "Created", contentTitle: fields.title } },
     },
     select: { id: true },
@@ -52,8 +68,10 @@ export async function createContent(
 /** `version` is the `updatedAt` the editor opened with. A newer one means someone else saved since. */
 export async function updateContent(
   db: PrismaClient,
-  { id, version, content: { options, imageId, script, ...fields } }: { id: string; version: Date; content: ContentInput },
+  { id, version, content: { options, imageId, videoId, script, ...fields } }: { id: string; version: Date; content: ContentInput },
 ): Promise<Refusal | null> {
+  const wrong = await wrongMedia(db, imageId, videoId);
+  if (wrong) return wrong;
   const current = await db.content.findUnique({
     where: { id },
     select: { status: true, script: { select: { contentId: true } }, _count: { select: { publishAttempts: { where: OPEN_ATTEMPT } } } },
@@ -77,7 +95,7 @@ export async function updateContent(
           : current.script
             ? { delete: true }
             : undefined,
-        media: { deleteMany: { role: "PUZZLE" }, create: withRole(imageId) },
+        media: { deleteMany: { role: { in: ["PUZZLE", "VIDEO"] } }, create: withMedia(imageId, videoId) },
         activity: { create: { action: backToDraft ? "Edited and returned to draft" : "Edited", contentTitle: fields.title } },
       },
       select: { id: true },

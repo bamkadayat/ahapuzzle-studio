@@ -14,7 +14,8 @@ export type SaveResult = { ok: true; id: string } | { ok: false; error: string; 
 const REFUSED: Record<Refusal, string> = {
   missing: "This content no longer exists. It may have been deleted.",
   locked: "Scheduled and published posts can't be changed or deleted.",
-  "no-image": "The chosen image was deleted. Choose another one, then save again.",
+  "no-image": "The chosen image or video was deleted. Choose another one, then save again.",
+  "no-video": "The chosen video was deleted. Upload it again, then save.",
   "has-history": "This was published on Facebook before, so it is kept for the record. You can edit it or leave it.",
   publishing: "This is being published to Facebook, or the result is unclear. Settle that on this page first.",
   changed: "This content was changed somewhere else after you opened it. Copy your text, reload the page, then try again.",

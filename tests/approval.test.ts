@@ -60,7 +60,7 @@ describe("approval steps", () => {
   it("never approves text that changed after it was opened", async () => {
     const { id, updatedAt: version } = await add("READY_FOR_REVIEW");
     const { category, type, question, answer } = finished;
-    const content = { title: "Riddle", category, type, question, answer, caption: "Different", explanation: "", format: "POST", language: "EN", script: null, difficulty: "EASY", hashtags: "", imageId: null, options: [] } as const;
+    const content = { title: "Riddle", category, type, question, answer, caption: "Different", explanation: "", format: "POST", language: "EN", script: null, difficulty: "EASY", hashtags: "", imageId: null, videoId: null, options: [] } as const;
     expect(await updateContent(t.prisma, { id, version, content: { ...content, options: [] } })).toBeNull();
     expect(await takeStep(t.prisma, { id, version, to: "APPROVED" })).toBe("changed");
     expect((await load(id)).status).toBe("READY_FOR_REVIEW");
@@ -79,15 +79,18 @@ describe("approval steps", () => {
 });
 
 describe("what content needs", () => {
-  const base = { ...finished, format: "POST" as const, script: null, options: [], image: null };
+  const base = { ...finished, format: "POST" as const, script: null, options: [], image: null, video: null };
   const image = { id: "i", url: "", fileName: "", width: 1, height: 1 };
   const option = { text: "a", isCorrect: true };
   it("asks for a scene in a reel, but not in a post", () => {
     const scene = { narration: "Hi", onScreenText: "", visual: "", seconds: null };
+    const video = { id: "v", url: "u", fileName: "r.mp4", width: 720, height: 1280, durationMs: 8000, sizeBytes: 1 };
     const needed = ["a script with at least one scene"];
-    expect(missingForReview({ ...base, format: "REEL" })).toEqual(needed);
-    expect(missingForReview({ ...base, format: "REEL", script: { hook: "x", scenes: [] } })).toEqual(needed);
-    expect(missingForReview({ ...base, format: "REEL", script: { hook: "", scenes: [scene] } })).toEqual([]);
+    expect(missingForReview({ ...base, format: "REEL" as const, video })).toEqual(needed);
+    expect(missingForReview({ ...base, format: "REEL" as const, video, script: { hook: "x", scenes: [] } })).toEqual(needed);
+    expect(missingForReview({ ...base, format: "REEL" as const, video, script: { hook: "", scenes: [scene] } })).toEqual([]);
+    expect(missingForReview({ ...base, format: "REEL", script: { hook: "", scenes: [scene] } })).toEqual(["a video"]);
+    expect(missingForReview({ ...base, format: "POST", video: null })).toEqual([]);
   });
 
   it("accepts an image instead of a question, and asks for options only when needed", () => {
