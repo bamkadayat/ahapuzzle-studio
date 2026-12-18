@@ -10,6 +10,8 @@ const GRAPH = `https://graph.facebook.com/${VERSION}`;
 const TIMEOUT = 10_000;
 
 export const PERMISSIONS = ["pages_show_list", "pages_read_engagement", "pages_manage_posts"] as const;
+/** Only for analytics. Without them publishing still works, and Analytics asks to connect again. */
+export const ANALYTICS_PERMISSIONS = ["read_insights", "pages_read_user_content"] as const;
 
 /** Meta said no. `code` is Meta's error number. */
 export class GraphError extends Error {
@@ -77,7 +79,7 @@ export function loginUrl(state: string): string {
     response_type: "code",
     state,
     // "Facebook Login for Business" keeps the permission list in Meta's dashboard.
-    ...(config ? { config_id: config } : { scope: PERMISSIONS.join(",") }),
+    ...(config ? { config_id: config } : { scope: [...PERMISSIONS, ...ANALYTICS_PERMISSIONS].join(",") }),
   });
   return `https://www.facebook.com/${VERSION}/dialog/oauth?${params}`;
 }
@@ -109,7 +111,7 @@ const Inspection = z.object({
   }),
 });
 
-export type TokenInfo = { valid: boolean; userId: string | null; missing: string[]; expiresAt: Date | null };
+export type TokenInfo = { valid: boolean; userId: string | null; missing: string[]; analyticsMissing: string[]; expiresAt: Date | null };
 
 /** Asks Meta about a token. One made for another app counts as invalid. */
 export async function inspectToken(token: string): Promise<TokenInfo> {
@@ -121,6 +123,7 @@ export async function inspectToken(token: string): Promise<TokenInfo> {
     valid: data.is_valid && data.app_id === id,
     userId: data.user_id ?? null,
     missing: PERMISSIONS.filter((p) => !data.scopes.includes(p)),
+    analyticsMissing: ANALYTICS_PERMISSIONS.filter((p) => !data.scopes.includes(p)),
     expiresAt: ends.length ? new Date(Math.min(...ends) * 1000) : null,
   };
 }
@@ -271,3 +274,53 @@ export async function readReel(page: { token: string }, videoId: string, timeout
     scheduledFor: r.scheduled_publish_time ? new Date(r.scheduled_publish_time) : null,
   };
 }
+
+export type Numbers = { reach: number | null; views: number | null; reactions: number | null; comments: number | null; shares: number | null };
+
+const Count = z.object({ summary: z.object({ total_count: z.number() }) }).optional();
+const PostCounts = z.object({ reactions: Count, comments: Count, shares: z.object({ count: z.number() }).optional() });
+const Insights = z.object({
+  data: z.array(z.object({ name: z.string(), values: z.array(z.object({ value: z.union([z.number(), z.record(z.string(), z.number())]) })) })),
+});
+
+/** A number Facebook reported, or null. A breakdown (such as reactions by type) is added up. */
+function insight(data: z.infer<typeof Insights>["data"], name: string): number | null {
+  const value = data.find((m) => m.name === name)?.values.at(-1)?.value;
+  if (value === undefined) return null;
+  return typeof value === "number" ? value : Object.values(value).reduce((a, b) => a + b, 0);
+}
+
+/** Asks one of two requests; a refusal of one leaves its numbers unknown instead of failing all. */
+async function either<T>(work: Promise<T>): Promise<T | null> {
+  try {
+    return await work;
+  } catch (error) {
+    if (error instanceof GraphError && !error.tokenRefused) return null;
+    throw error;
+  }
+}
+
+/** Numbers for a post or a Reel. Unknown numbers are null, never 0. */
+export async function readNumbers(page: { token: string }, target: { postId: string; reel: boolean }, timeout: number): Promise<Numbers> {
+  const id = encodeURIComponent(target.postId);
+  const [counts, insights] = await Promise.all([
+    either(call(PostCounts, "GET", id, page.token, { fields: "reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)" + (target.reel ? "" : ",shares") }, timeout)),
+    either(
+      target.reel
+        ? call(Insights, "GET", `${id}/video_insights`, page.token, { metric: REEL_METRICS.join(",") }, timeout)
+        : call(Insights, "GET", `${id}/insights`, page.token, { metric: POST_METRICS.join(",") }, timeout),
+    ),
+  ]);
+  const data = insights?.data ?? [];
+  return {
+    reach: insight(data, target.reel ? "post_impressions_unique" : "post_total_media_view_unique"),
+    views: insight(data, target.reel ? "blue_reels_play_count" : "post_media_view"),
+    reactions: counts?.reactions?.summary.total_count ?? insight(data, "post_reactions_by_type_total"),
+    comments: counts?.comments?.summary.total_count ?? null,
+    shares: target.reel ? null : (counts?.shares?.count ?? (counts ? 0 : null)),
+  };
+}
+
+/** Checked against the Page on 2026-12-18. TODO confirm with real numbers after reconnecting. */
+const POST_METRICS = ["post_media_view", "post_total_media_view_unique", "post_reactions_by_type_total"];
+const REEL_METRICS = ["blue_reels_play_count", "post_impressions_unique"];
