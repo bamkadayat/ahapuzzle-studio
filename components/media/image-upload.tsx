@@ -22,7 +22,7 @@ async function problemWith(file: File): Promise<string | null> {
 }
 
 /** XMLHttpRequest, because `fetch` can't report upload progress. */
-function send(url: string, body: FormData, onProgress: (percent: number) => void): Promise<boolean> {
+export function send(url: string, body: FormData, onProgress: (percent: number) => void): Promise<boolean> {
   return new Promise((resolve) => {
     const request = new XMLHttpRequest();
     request.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
