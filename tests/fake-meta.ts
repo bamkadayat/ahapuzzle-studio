@@ -29,6 +29,15 @@ export function fakeMeta() {
     /** Scheduled posts that Facebook has since published. */
     live: [] as string[],
     posts: [] as Record<string, string>[],
+    /** Reels, as Facebook holds them. */
+    reels: [] as { id: string; fileUrl?: string; uploaded: boolean; processed: boolean; finish?: Record<string, string>; deleted?: boolean }[],
+    /** Facebook takes its time: the test says when the file has arrived and is processed. */
+    reelSlow: false,
+    /** The upload request never answers, though Facebook does fetch the file. */
+    uploadHang: false,
+    uploadError: 0,
+    finishError: 0,
+    reelFailed: false,
     scopes: ["pages_show_list", "pages_read_engagement", "pages_manage_posts"],
     valid: true,
     tokenApp: "111",
@@ -40,6 +49,20 @@ export function fakeMeta() {
     ],
     fetch: async (input: string, init: RequestInit = {}): Promise<Response> => {
       const url = new URL(input);
+      if (url.hostname === "rupload.facebook.com") {
+        const reel = meta.reels.find((r) => url.pathname.endsWith(`/${r.id}`));
+        const headers = new Headers(init.headers);
+        const fail = (code: number, status = 400) => Response.json({ error: { message: "Refused", code } }, { status });
+        meta.calls.push({ method: "POST", path: url.pathname, params: { file_url: headers.get("file_url") ?? "" } } as Call);
+        if (headers.get("authorization") !== `OAuth ${PAGE_TOKEN}`) return fail(190);
+        if (!reel) return fail(100);
+        if (meta.uploadError) return fail(meta.uploadError, 400);
+        reel.fileUrl = headers.get("file_url") ?? undefined;
+        reel.uploaded = !meta.reelSlow;
+        if (meta.uploadHang)
+          return new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true }));
+        return Response.json({ success: true });
+      }
       const params = Object.fromEntries(init.body ? new URLSearchParams(String(init.body)) : url.searchParams);
       const path = url.pathname.replace(/^\/v[\d.]+\//, "");
       meta.calls.push({ method: init.method ?? "GET", path, params });
@@ -109,6 +132,63 @@ export function fakeMeta() {
         if (!exists) return fail(100);
         meta.deleted.push(path);
         return Response.json({ success: true });
+      }
+      if (init.method === "POST" && path === "900/video_reels") {
+        if (params.access_token !== PAGE_TOKEN) return fail(190);
+        if (meta.hang)
+          return new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true }));
+        if (params.upload_phase === "start") {
+          if (meta.postError) return fail(meta.postError, meta.postError <= 2 ? 500 : 400);
+          const id = `reel${meta.reels.length + 1}`;
+          meta.reels.push({ id, uploaded: false, processed: false });
+          return Response.json({ video_id: id, upload_url: `https://rupload.facebook.com/video-upload/v27.0/${id}` });
+        }
+        const reel = meta.reels.find((r) => r.id === params.video_id && !r.deleted);
+        if (!reel || !reel.uploaded) return fail(100);
+        if (meta.finishError) return fail(meta.finishError, meta.finishError <= 2 ? 500 : 400);
+        reel.finish = params;
+        if (!meta.reelSlow) reel.processed = true;
+        return Response.json({ success: true, message: "Video is Processing.", post_id: `9${reel.id.slice(4)}` });
+      }
+      const reel = meta.reels.find((r) => r.id === path);
+      if (reel) {
+        if (params.access_token !== PAGE_TOKEN) return fail(190);
+        if (meta.hang)
+          return new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true }));
+        if (reel.deleted) return fail(100);
+        if (init.method === "DELETE") {
+          if (meta.deleteError) return fail(meta.deleteError, 400);
+          reel.deleted = true;
+          return Response.json({ success: true });
+        }
+        if (meta.readError) return fail(meta.readError, meta.readError <= 2 ? 500 : 400);
+        if (init.method === "POST") {
+          if (reel.finish) reel.finish.scheduled_publish_time = params.scheduled_publish_time;
+          return Response.json({ success: true });
+        }
+        // Unless Facebook is slow, it has the file and processes it by the next look.
+        if (!meta.reelSlow && reel.fileUrl) {
+          reel.uploaded = true;
+          if (reel.finish) reel.processed = true;
+        }
+        // Answers shaped like the real ones seen on 2026-12-18.
+        const done = reel.processed && reel.finish;
+        const scheduledAt = reel.finish?.scheduled_publish_time;
+        const isPublished = Boolean(done && (reel.finish!.video_state === "PUBLISHED" || meta.live.includes(reel.id)));
+        return Response.json({
+          id: reel.id,
+          status: {
+            video_status: meta.reelFailed ? "error" : reel.processed ? "ready" : "processing",
+            uploading_phase: { status: reel.uploaded ? "complete" : "in_progress" },
+            processing_phase: { status: reel.processed ? "complete" : reel.uploaded ? "in_progress" : "not_started" },
+            publishing_phase: done
+              ? { status: "complete", publish_status: isPublished ? "published" : reel.finish!.video_state.toLowerCase() }
+              : { status: "not_started" },
+          },
+          // Like the real Page: true before the finish step, though nothing is published.
+          published: isPublished || !reel.finish,
+          ...(scheduledAt && { scheduled_publish_time: new Date(Number(scheduledAt) * 1000).toISOString().replace(/\.\d+Z$/, "+0000") }),
+        });
       }
       return fail(100);
     },

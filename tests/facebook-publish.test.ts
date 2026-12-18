@@ -88,7 +88,7 @@ describe("publishing", () => {
     ["a draft", { status: "DRAFT" }, "not-approved"],
     ["needing review", { status: "READY_FOR_REVIEW" }, "not-approved"],
     ["published", { status: "PUBLISHED" }, "not-approved"],
-    ["a reel", { format: "REEL" }, "reel"],
+    ["a reel without its video", { format: "REEL" }, { missing: expect.arrayContaining(["a video"]) }],
     ["without a caption", { caption: "" }, { missing: ["a caption"] }],
   ])("refuses content that is %s", async (_name, change, refusal) => {
     expect(await go(await add(change))).toEqual(refusal);
