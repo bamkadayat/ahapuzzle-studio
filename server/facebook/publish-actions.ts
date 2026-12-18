@@ -7,7 +7,7 @@ import { publishError } from "@/lib/post-text";
 import { getAdmin } from "@/server/auth/session";
 import { db } from "@/server/data/db";
 import { publish, settle } from "./publish";
-import { removeFromFacebook } from "./remove";
+import { deleteEverywhere, removeFromFacebook, type RemoveResult } from "./remove";
 
 type Result = { ok: true } | { ok: false; error: string };
 const SIGNED_OUT: Result = { ok: false, error: "You're signed out. Sign in again in another tab, then try once more." };
@@ -72,14 +72,32 @@ export async function removeAction(request: unknown): Promise<Result> {
   if (!parsed.success) return { ok: false, error: "This request isn't valid. Reload the page, then try again." };
   return run(async () => {
     const result = await removeFromFacebook(db(), parsed.data.id);
-    if (result === null) return { ok: true };
-    if (typeof result === "object") return { ok: false, error: `Facebook refused to remove it (error ${result.refused}). Remove it on the Page instead, then try again here.` };
-    const MESSAGES: Record<typeof result, string> = {
-      missing: "This content no longer exists.",
-      "not-published": "This isn't published on Facebook any more. Reload the page.",
-      "not-connected": "Facebook isn't connected, or needs reconnecting. Open Settings first.",
-      unclear: "Facebook didn't answer in time. Check the Page, then try again. Trying again is safe.",
-    };
-    return { ok: false, error: MESSAGES[result] };
+    return result === null ? { ok: true } : { ok: false, error: removeError(result) };
   }, "We couldn't remove it right now. Check the Page, then try again.");
+}
+
+function removeError(result: Exclude<RemoveResult, null>): string {
+  if (typeof result === "object")
+    return `Facebook refused to remove it (error ${result.refused}). Remove it on the Page instead, then try again here.`;
+  const MESSAGES: Record<typeof result, string> = {
+    missing: "This content no longer exists.",
+    "not-published": "This isn't published on Facebook any more. Reload the page.",
+    "not-connected": "Facebook isn't connected, or needs reconnecting. Open Settings first.",
+    unclear: "Facebook didn't answer in time. Check the Page, then try again. Trying again is safe.",
+  };
+  return MESSAGES[result];
+}
+
+/** Deletes the post on Facebook, then the item. Nothing in Studio is deleted unless Facebook confirmed. */
+export async function deleteEverywhereAction(request: unknown): Promise<Result> {
+  if (!(await getAdmin())) return SIGNED_OUT;
+  const parsed = RemoveRequest.safeParse(request);
+  if (!parsed.success) return { ok: false, error: "This request isn't valid. Reload the page, then try again." };
+  return run(async () => {
+    const result = await deleteEverywhere(db(), parsed.data.id);
+    if (result === null) return { ok: true };
+    if (typeof result === "object" && "kept" in result)
+      return { ok: false, error: "It was removed from Facebook and is back to Approved, but we couldn't delete it here. Reload the page, then select Delete." };
+    return { ok: false, error: `Nothing was deleted. ${removeError(result)}` };
+  }, "We couldn't finish this. Reload the page to see what changed, then try again.");
 }

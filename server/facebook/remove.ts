@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from "@/server/generated/prisma/client";
+import { deleteContent, type Refusal } from "@/server/content/service";
 import { markRefused, pageAccess } from "./connection";
 import { deletePost, GraphError } from "./graph";
 import { PUBLISH_TIMEOUT, UNCLEAR_CODES } from "./publish";
@@ -56,4 +57,20 @@ export async function removeFromFacebook(db: PrismaClient, contentId: string, { 
     throw error;
   }
   return null;
+}
+
+/**
+ * Deletes the post on Facebook, then the item in Studio. When Facebook refuses
+ * or doesn't answer, nothing is deleted, so a live post never loses its record.
+ */
+export async function deleteEverywhere(
+  db: PrismaClient,
+  contentId: string,
+  options: { now?: () => Date; timeout?: number } = {},
+): Promise<Exclude<RemoveResult, null> | { kept: Refusal } | null> {
+  const removed = await removeFromFacebook(db, contentId, options);
+  if (removed) return removed;
+  const refusal = await deleteContent(db, contentId);
+  // Rare: it is off Facebook now and Approved again, but something blocked the delete.
+  return refusal ? { kept: refusal } : null;
 }
