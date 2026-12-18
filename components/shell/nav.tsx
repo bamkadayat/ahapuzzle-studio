@@ -18,10 +18,10 @@ import { useRef } from "react";
 const ITEMS = [
   { href: "/", label: "Dashboard", icon: House },
   { href: "/content", label: "Content", icon: Puzzle },
-  { href: "/images", label: "Images", icon: Images },
   { href: "/approvals", label: "Approvals", icon: SquareCheck },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/analytics", label: "Analytics", icon: ChartColumn },
+  { href: "/images", label: "Images", icon: Images },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
