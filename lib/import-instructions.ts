@@ -55,19 +55,26 @@ Rules
 - Don't add other fields. Studio decides what is approved and published.
 
 Fields
+Posted on Facebook. Always fill these in, because a post can't be reviewed without them:
+- caption: the post text, up to ${LIMITS.caption} characters. Don't give away the answer, and leave the hashtags out.
+- hashtags: a list, always with #AhaPuzzle. Only letters, numbers and underscores.
+
+For Studio only, always filled in:
+- title: up to ${LIMITS.title} characters. Only I see it.
 - format: post or reel
 - language: en or no. Write all text of the item in that language.
 - category: ${list(CATEGORIES)}
 - type: ${list(PUZZLE_TYPES)}
 - difficulty: ${list(DIFFICULTIES)}
-- title: up to ${LIMITS.title} characters. Only I see it.
+
+Optional, never posted. Add them when they help me check the puzzle or reply to comments:
 - question: up to ${LIMITS.question} characters
 - options: only for multiple_choice. 2 to ${MAX_OPTIONS} options of up to ${LIMITS.option} characters, with exactly one correct.
 - answer: up to ${LIMITS.answer} characters
 - explanation: up to ${LIMITS.explanation} characters
-- caption: the post text, up to ${LIMITS.caption} characters. Don't give away the answer, and leave the hashtags out.
-- hashtags: only letters, numbers and underscores
 - script: only for a reel. A hook, and scenes with narration, onScreenText, visual and seconds.
+
+Images and videos are not part of the block. I add them in Studio: a post needs an image, a reel needs a video.
 
 Example
 \`\`\`json
