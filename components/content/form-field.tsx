@@ -14,12 +14,24 @@ export function FieldError({ id, children }: { id: string; children?: string }) 
 
 type Control = { id: string; "aria-invalid"?: true; "aria-describedby"?: string };
 
-export function Field({ label, error, children }: { label: string; error?: string; children: (control: Control) => ReactNode }) {
+export function Field({
+  label,
+  note,
+  error,
+  children,
+}: {
+  label: string;
+  /** Said after the label, such as "Posted on Facebook". */
+  note?: string;
+  error?: string;
+  children: (control: Control) => ReactNode;
+}) {
   const id = useId();
   return (
     <div>
       <label htmlFor={id} className={labelClass}>
         {label}
+        {note && <span className="ml-2 font-normal text-olive">{note}</span>}
       </label>
       {children(error ? { id, "aria-invalid": true, "aria-describedby": `${id}-error` } : { id })}
       <FieldError id={`${id}-error`}>{error}</FieldError>

@@ -10,7 +10,7 @@ beforeAll(async () => void (t = await createTestDb()));
 afterAll(() => t.close());
 beforeEach(async () => void (await t.prisma.content.deleteMany()));
 
-const finished = { title: "Riddle", category: "LOGIC", type: "RIDDLE", question: "What has keys?", answer: "A piano", caption: "Can you solve it?" } as const;
+const finished = { title: "Riddle", category: "LOGIC", type: "RIDDLE", question: "What has keys?", answer: "A piano", caption: "Can you solve it?", hashtags: "#AhaPuzzle" } as const;
 const add = (status: Status, change: object = {}) =>
   t.prisma.content.create({ data: { ...finished, status, approvedAt: status === "APPROVED" ? new Date() : null, ...change } });
 const load = async (id: string) => (await getContent(t.prisma, id))!;
@@ -51,8 +51,9 @@ describe("approval steps", () => {
 
   it("refuses unfinished content, also when it became unfinished during review", async () => {
     for (const [from, to] of [["DRAFT", "READY_FOR_REVIEW"], ["READY_FOR_REVIEW", "APPROVED"]] as const) {
-      const { id, updatedAt: version } = await add(from, { answer: "", caption: "" });
-      expect(await takeStep(t.prisma, { id, version, to })).toEqual({ missing: ["an answer", "a caption"] });
+      const { id, updatedAt: version } = await add(from, { answer: "", caption: "", hashtags: "" });
+      // The answer isn't posted, so it isn't required.
+      expect(await takeStep(t.prisma, { id, version, to })).toEqual({ missing: ["a caption", "hashtags"] });
       expect((await load(id)).status).toBe(from);
     }
   });
@@ -82,22 +83,24 @@ describe("what content needs", () => {
   const base = { ...finished, format: "POST" as const, script: null, options: [], image: null, video: null };
   const image = { id: "i", url: "", fileName: "", width: 1, height: 1 };
   const option = { text: "a", isCorrect: true };
-  it("asks for a scene in a reel, but not in a post", () => {
-    const scene = { narration: "Hi", onScreenText: "", visual: "", seconds: null };
+  it("asks a Reel only for its video, caption and hashtags: the script is optional", () => {
     const video = { id: "v", url: "u", fileName: "r.mp4", width: 720, height: 1280, durationMs: 8000, sizeBytes: 1 };
-    const needed = ["a script with at least one scene"];
-    expect(missingForReview({ ...base, format: "REEL" as const, video })).toEqual(needed);
-    expect(missingForReview({ ...base, format: "REEL" as const, video, script: { hook: "x", scenes: [] } })).toEqual(needed);
-    expect(missingForReview({ ...base, format: "REEL" as const, video, script: { hook: "", scenes: [scene] } })).toEqual([]);
-    expect(missingForReview({ ...base, format: "REEL", script: { hook: "", scenes: [scene] } })).toEqual(["a video"]);
-    expect(missingForReview({ ...base, format: "POST", video: null })).toEqual([]);
+    expect(missingForReview({ ...base, format: "REEL" as const, video, question: "" })).toEqual([]);
+    expect(missingForReview({ ...base, format: "REEL" })).toEqual(["a video"]);
+    expect(missingForReview({ ...base, format: "REEL", video, caption: "", hashtags: " " })).toEqual(["a caption", "hashtags"]);
   });
 
-  it("accepts an image instead of a question, and asks for options only when needed", () => {
+  it("asks a post for an image, caption and hashtags, and nothing that isn't posted", () => {
+    expect(missingForReview({ ...base, image, question: "" })).toEqual([]);
+    expect(missingForReview({ ...base, image, type: "MULTIPLE_CHOICE", options: [] })).toEqual([]);
+    expect(missingForReview({ ...base, question: "" })).toEqual(["an image"]);
+    expect(missingForReview({ ...base, image, caption: "", hashtags: "" })).toEqual(["a caption", "hashtags"]);
+  });
+
+  it("without an image, posts the question, so it needs one, with options for multiple choice", () => {
     expect(missingForReview(base)).toEqual([]);
-    expect(missingForReview({ ...base, question: "" })).toEqual(["a question or an image"]);
-    expect(missingForReview({ ...base, question: "", image })).toEqual([]);
     expect(missingForReview({ ...base, type: "MULTIPLE_CHOICE", options: [option] })).toEqual(["at least two options"]);
+    expect(missingForReview({ ...base, type: "MULTIPLE_CHOICE", options: [option, { text: " ", isCorrect: false }] })).toEqual(["at least two options"]);
     expect(missingForReview({ ...base, type: "MULTIPLE_CHOICE", options: [option, option] })).toEqual([]);
   });
 });

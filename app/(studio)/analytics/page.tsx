@@ -1,6 +1,7 @@
-import { ChartColumn } from "lucide-react";
+import { ChartColumn, Sparkles } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Columns, Ring } from "@/components/analytics/charts";
 import { AnalyticsRefresh } from "@/components/facebook/analytics-refresh";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -32,8 +33,20 @@ function total(posts: PublishedPost[], key: keyof Metrics) {
 
 export default async function AnalyticsPage() {
   const [posts, timeZone] = await Promise.all([listPublished(), getTimeZone()]);
-  const withReach = posts.filter((p) => p.metrics?.reach != null).sort((a, b) => b.metrics!.reach! - a.metrics!.reach!);
-  const maxReach = withReach[0]?.metrics?.reach || 1;
+  const sums = Object.fromEntries(METRICS.map(({ key }) => [key, total(posts, key)])) as Record<keyof Metrics, ReturnType<typeof total>>;
+  const rate = engagementRate(Object.fromEntries(METRICS.map(({ key }) => [key, sums[key].sum])) as Metrics);
+  const partly = (key: keyof Metrics) => (sums[key].known < posts.length ? `From ${sums[key].known} of ${posts.length} posts` : undefined);
+  const tiles = [
+    { label: "Posts", value: formatNumber(posts.length) },
+    { label: "Reach", value: sums.reach.sum === null ? "–" : formatNumber(sums.reach.sum), note: partly("reach") },
+    { label: "Views", value: sums.views.sum === null ? "–" : formatNumber(sums.views.sum), note: partly("views") },
+    { label: "Engagement rate", value: rate === null ? "–" : formatPercent(rate) },
+  ];
+  // The newest posts, oldest first, so time runs left to right.
+  const columns = posts
+    .slice(0, 8)
+    .reverse()
+    .map((p) => ({ id: p.id, title: p.title, date: formatDate(p.publishedAt, timeZone), views: p.metrics?.views ?? null, reach: p.metrics?.reach ?? null }));
 
   return (
     <>
@@ -45,45 +58,41 @@ export default async function AnalyticsPage() {
         </EmptyState>
       ) : (
         <>
-          <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-            {METRICS.map(({ key, label }) => {
-              const { sum, known } = total(posts, key);
-              return (
-                <li key={key} className="rounded-2xl border bg-olive/10 p-4">
-                  <p className="text-sm font-medium">{label}</p>
-                  <p className="text-3xl font-extrabold">
-                    <Value value={sum} />
-                  </p>
-                  <p className="text-xs">
-                    From {known} of {posts.length} posts
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-
-          <Card title="Reach by post" className="mt-5">
-            <ul className="space-y-3 text-sm">
-              {withReach.map((p) => (
-                <li key={p.id} className="grid items-center gap-x-4 gap-y-1 sm:grid-cols-[16rem_minmax(0,1fr)]">
-                  <span className="font-medium">{p.title}</span>
-                  <span className="flex items-center gap-3">
-                    <span className="flex-1">
-                      <span
-                        aria-hidden
-                        className="block h-4 rounded-r bg-olive"
-                        style={{ width: `${(p.metrics!.reach! / maxReach) * 100}%` }}
-                      />
-                    </span>
-                    <span className="w-12 text-right font-semibold tabular-nums">{formatNumber(p.metrics!.reach!)}</span>
+          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <Card title="Engagement">
+              <Ring
+                caption="interactions"
+                parts={[
+                  { label: "Reactions", value: total(posts, "reactions").sum, colour: "stroke-forest", swatch: "bg-forest" },
+                  { label: "Comments", value: total(posts, "comments").sum, colour: "stroke-clay", swatch: "bg-clay" },
+                  { label: "Shares", value: total(posts, "shares").sum, colour: "stroke-olive", swatch: "bg-olive" },
+                ]}
+              />
+              {rate !== null && (
+                <p className="mt-5 flex items-center gap-2 border-t pt-4 text-sm">
+                  <Sparkles aria-hidden className="size-4 shrink-0 text-copper" />
+                  <span>
+                    <strong>{formatPercent(rate)}</strong> of the people reached interacted.
                   </span>
-                </li>
-              ))}
-            </ul>
-            {withReach.length < posts.length && (
-              <p className="mt-4 text-sm">Posts without reach data are not shown ({posts.length - withReach.length}).</p>
-            )}
-          </Card>
+                </p>
+              )}
+            </Card>
+
+            <Card title="Results">
+              <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                {tiles.map((t, i) => (
+                  <li key={t.label} className={`rounded-xl border p-3 ${i === 0 ? "bg-olive/15" : ""}`}>
+                    <p className="text-sm">{t.label}</p>
+                    <p className="text-2xl font-extrabold tabular-nums">{t.value}</p>
+                    {t.note && <p className="text-xs">{t.note}</p>}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-6">
+                <Columns columns={columns} />
+              </div>
+            </Card>
+          </div>
 
           <Card title="All published posts" className="mt-5">
             <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label="Post metrics table">

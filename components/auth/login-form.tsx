@@ -36,6 +36,7 @@ export function LoginForm() {
             autoComplete="username"
             required
             maxLength={254}
+            placeholder="Enter your email"
             defaultValue={state.email}
             className={`${inputClass} min-h-13 pl-12! sm:text-base!`}
           />
@@ -54,6 +55,7 @@ export function LoginForm() {
             autoComplete="current-password"
             required
             maxLength={200}
+            placeholder="Enter your password"
             className={`${inputClass} min-h-13 px-12! sm:text-base!`}
           />
           <button

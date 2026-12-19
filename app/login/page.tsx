@@ -26,8 +26,14 @@ export default function LoginPage() {
       <div className="w-full max-w-xl">
         <section className="rounded-3xl border bg-cornsilk p-6 sm:p-12">
           <FullLogo className="mx-auto mb-5 h-auto w-28 sm:w-32" />
-          <h1 className="text-center text-3xl font-extrabold tracking-tight sm:text-4xl">Welcome back</h1>
-          <p className="mt-2 text-center text-lg">Sign in to your AhaPuzzle Studio</p>
+          <h1 className="text-center text-3xl font-extrabold tracking-tight sm:text-4xl">Sign in</h1>
+          <p className="mt-2 text-center text-lg">For the AhaPuzzle team only.</p>
+          <p className="mt-2 text-center">
+            Here for puzzles?{" "}
+            <a href="https://www.facebook.com/AhaPuzzle" className="font-semibold text-olive underline underline-offset-2 hover:text-forest">
+              Play on our Facebook Page <span aria-hidden>→</span>
+            </a>
+          </p>
           <LoginForm />
           <Suspense>
             <SkipIfSignedIn />
