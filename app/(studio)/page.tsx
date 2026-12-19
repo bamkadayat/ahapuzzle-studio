@@ -2,9 +2,7 @@ import {
   ArrowRight,
   CalendarDays,
   ChartColumn,
-  CircleCheck,
   Download,
-  Eye,
   File,
   ImageUp,
   Layers,
@@ -59,8 +57,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
       href: "/content?status=DRAFT",
       tint: "bg-clay/15",
     },
-    { label: "Needs review", value: count("READY_FOR_REVIEW"), icon: Eye, href: "/approvals", tint: "bg-clay/25" },
-    { label: "Approved", value: count("APPROVED"), icon: CircleCheck, href: "/content?status=APPROVED", tint: "bg-olive/20" },
     { label: "Scheduled", value: count("SCHEDULED"), icon: CalendarDays, href: "/calendar", tint: "bg-clay/15" },
     { label: "Published", value: count("PUBLISHED"), icon: Send, href: "/content?status=PUBLISHED", tint: "bg-clay/35" },
   ];
@@ -70,7 +66,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
     <>
       <PageHeader title="Dashboard" description="Your content at a glance." />
 
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 min-[87.5rem]:grid-cols-6">
+      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(({ label, value, note, icon: Icon, href, tint }) => (
           <li key={label}>
             <Link href={href} className={`flex h-full items-start gap-3 rounded-2xl border p-4 hover:border-olive ${tint}`}>
