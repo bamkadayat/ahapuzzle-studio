@@ -1,15 +1,10 @@
 import { z } from "zod";
 import { LIMITS, MAX_OPTIONS, MAX_SCENE_SECONDS, MAX_SCENES } from "@/lib/content-limits";
+import { tidyHashtags } from "@/lib/post-text";
 import { APPROVAL_STEPS } from "@/lib/workflow";
 import { CATEGORIES, DIFFICULTIES, FORMATS, LANGUAGES, PUZZLE_TYPES } from "@/lib/domain";
 
 const text = (max: number) => z.string().trim().max(max, `Use ${max} characters or fewer.`);
-
-/** "puzzle, #quiz" becomes "#puzzle #quiz", without repeats. */
-function tidyHashtags(input: string): string {
-  const tags = input.split(/[\s,]+/).filter(Boolean).map((tag) => `#${tag.replace(/^#+/, "")}`);
-  return tags.filter((tag, i) => tags.findIndex((t) => t.toLowerCase() === tag.toLowerCase()) === i).join(" ");
-}
 
 const Hashtags = z
   .string()

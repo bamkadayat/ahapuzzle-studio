@@ -12,6 +12,12 @@ export function postText(c: Pick<Content, "question" | "options" | "caption" | "
     .join("\n\n");
 }
 
+/** "puzzle, #quiz" becomes "#puzzle #quiz", without repeats. Also used for the preview while typing. */
+export function tidyHashtags(input: string): string {
+  const tags = input.split(/[\s,]+/).filter(Boolean).map((tag) => `#${tag.replace(/^#+/, "")}`);
+  return tags.filter((tag, i) => tags.findIndex((t) => t.toLowerCase() === tag.toLowerCase()) === i).join(" ");
+}
+
 /** A Reel's description: the video shows the puzzle, so only the caption and hashtags. */
 export function reelText(c: Pick<Content, "caption" | "hashtags">): string {
   return [c.caption, c.hashtags]

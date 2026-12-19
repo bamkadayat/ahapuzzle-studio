@@ -17,7 +17,7 @@ import { Card } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatDateTime } from "@/lib/dates";
-import { DIFFICULTY_LABEL, FORMAT_LABEL, LANGUAGE_LABEL, PUZZLE_TYPE_LABEL } from "@/lib/domain";
+import { FORMAT_LABEL, LANGUAGE_LABEL } from "@/lib/domain";
 import { DELETABLE, editRule } from "@/lib/workflow";
 import { deleteContentAction } from "@/server/content/actions";
 import { deleteEverywhereAction } from "@/server/facebook/publish-actions";
@@ -104,40 +104,49 @@ export default async function ContentDetailPage({ params }: PageProps<"/content/
 
       <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="grid gap-5">
-          <Card title="Puzzle">
+          <Card title="Post text">
             <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
               <CategoryBadge category={content.category} />
               <span>
-                {PUZZLE_TYPE_LABEL[content.type]} · {DIFFICULTY_LABEL[content.difficulty]} ·{" "}
                 {LANGUAGE_LABEL[content.language]} · {FORMAT_LABEL[content.format]}
               </span>
             </div>
-            <h3 className="text-sm font-semibold">Question</h3>
-            <p className="mt-1 text-lg">{content.question}</p>
-            {content.options.length > 0 && (
-              <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-                {content.options.map((o, i) => (
-                  <li key={i} className={`rounded-xl border px-3 py-2 text-sm ${o.isCorrect ? "border-olive bg-olive/20 font-semibold" : ""}`}>
-                    {String.fromCharCode(65 + i)}. {o.text}
-                    {o.isCorrect && " (correct)"}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <h3 className="mt-5 text-sm font-semibold">Answer</h3>
-            <p className="mt-1">{content.answer || "Not written yet"}</p>
-            <h3 className="mt-5 text-sm font-semibold">Explanation</h3>
-            <p className="mt-1">{content.explanation || "Not written yet"}</p>
-          </Card>
-          {content.format === "REEL" && (
-            <Card title="Reel script">
-              {content.script ? <ScriptView script={content.script} /> : <p className="text-sm">Not written yet</p>}
-            </Card>
-          )}
-          <Card title="Caption">
-            <p className="text-sm whitespace-pre-line">{content.caption || "Not written yet"}</p>
+            <p className="text-sm whitespace-pre-line">{content.caption || "No caption yet"}</p>
             {content.hashtags && <p className="mt-3 text-sm font-semibold text-olive">{content.hashtags}</p>}
           </Card>
+          {/* Not posted. Shown only when filled in, for example by a ChatGPT import. */}
+          {(content.question || content.options.length > 0 || content.answer || content.explanation) && (
+            <Card title="Puzzle details">
+              {content.question && <p className="text-lg">{content.question}</p>}
+              {content.options.length > 0 && (
+                <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+                  {content.options.map((o, i) => (
+                    <li key={i} className={`rounded-xl border px-3 py-2 text-sm ${o.isCorrect ? "border-olive bg-olive/20 font-semibold" : ""}`}>
+                      {String.fromCharCode(65 + i)}. {o.text}
+                      {o.isCorrect && " (correct)"}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {content.answer && (
+                <>
+                  <h3 className="mt-5 text-sm font-semibold">Answer</h3>
+                  <p className="mt-1">{content.answer}</p>
+                </>
+              )}
+              {content.explanation && (
+                <>
+                  <h3 className="mt-5 text-sm font-semibold">Explanation</h3>
+                  <p className="mt-1">{content.explanation}</p>
+                </>
+              )}
+            </Card>
+          )}
+          {content.format === "REEL" && content.script && (
+            <Card title="Reel script">
+              <ScriptView script={content.script} />
+            </Card>
+          )}
         </div>
         <div className="grid gap-5">
           {content.format === "REEL" ? (
