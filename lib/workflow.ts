@@ -38,16 +38,23 @@ export function canStep(from: Status, to: ApprovalStep): boolean {
   return from !== "SCHEDULED" && canTransition(from, to);
 }
 
-/** What content still needs before it can be reviewed or approved, as in "an answer". */
+/**
+ * What content still needs before it can be reviewed, approved or published,
+ * as in "a caption". Only what Facebook shows is required: the image or video,
+ * the caption and the hashtags. The answer, explanation and script are optional.
+ */
 export function missingForReview(
-  c: Pick<Content, "format" | "script" | "video" | "type" | "question" | "answer" | "caption" | "options" | "image">,
+  c: Pick<Content, "format" | "video" | "type" | "question" | "caption" | "hashtags" | "options" | "image">,
 ): string[] {
   const missing: string[] = [];
-  if (!c.question && !c.image) missing.push("a question or an image");
-  if (c.type === "MULTIPLE_CHOICE" && c.options.length < 2) missing.push("at least two options");
-  if (!c.answer) missing.push("an answer");
-  if (c.format === "REEL" && !c.script?.scenes.length) missing.push("a script with at least one scene");
-  if (c.format === "REEL" && !c.video) missing.push("a video");
-  if (!c.caption) missing.push("a caption");
+  if (c.format === "REEL") {
+    if (!c.video) missing.push("a video");
+  } else if (!c.image) {
+    // Without an image, the question and its options are what Facebook shows.
+    if (!c.question.trim()) missing.push("an image");
+    else if (c.type === "MULTIPLE_CHOICE" && c.options.filter((o) => o.text.trim()).length < 2) missing.push("at least two options");
+  }
+  if (!c.caption.trim()) missing.push("a caption");
+  if (!c.hashtags.trim()) missing.push("hashtags");
   return missing;
 }

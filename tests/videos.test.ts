@@ -30,7 +30,7 @@ afterEach(() => void (vi.unstubAllEnvs(), vi.unstubAllGlobals()));
 const reel = (change: object = {}) =>
   ContentInput.parse({
     format: "REEL", language: "EN", title: "Reel", category: "VISUAL", type: "RIDDLE", difficulty: "EASY",
-    question: "Q?", answer: "A", explanation: "", caption: "Watch", hashtags: "", options: [], imageId: null,
+    question: "Q?", answer: "A", explanation: "", caption: "Watch", hashtags: "#AhaPuzzle", options: [], imageId: null,
     script: { hook: "Look", scenes: [{ narration: "Hi", onScreenText: "", visual: "", seconds: null }] },
     ...change,
   });
